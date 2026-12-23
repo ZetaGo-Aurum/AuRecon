@@ -110,6 +110,9 @@ class Context:
         origin = f"{self.name}/{source}" if source else self.name
         if origin not in asset.sources:
             asset.sources.add(origin)
+        if data.get("status") or asset.data.get("status"):  # left out by one module, visited by another
+            asset.data.pop("skipped", None)
+            data.pop("skipped", None)
         for name, new in data.items():
             old = asset.data.get(name)
             if new is None or new in ("", [], {}) or new == old:
@@ -185,7 +188,7 @@ class Scan:
         self.only, self.extra, self.skip = list(only), list(extra), list(skip)
         self.contact = self.profile.contact if contact is None else contact
         self.result = ScanResult(target, kind, self.profile.name, version=__version__, options=self.options)
-        self.root = {"web": "domain", "ip": "ip", "net": "netblock"}.get(kind, kind) + f":{target}"
+        self.root = {"web": "domain", "ip": "ip", "net": "netblock", "wifi": "host", "lan": "host"}.get(kind, kind) + f":{target}"
         self.listeners: list[Listener] = list(listeners)
         self.shared: dict[str, Any] = {}  # bulky intermediate data that is not part of the result
         self.modules: dict[str, Module] = select(kind, self.profile.level, self.contact, self.only, self.extra, self.skip)

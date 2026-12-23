@@ -4,15 +4,18 @@
 
 suffixes.z  Public Suffix List, publicsuffix.org (MPL-2.0)
 oui.z       IEEE MA-L/MA-M/MA-S registries, prefix -> vendor (public registry)
+disposable.z  throwaway mail domains, disposable-email-domains on PyPI (MIT; the list itself is CC0)
 """
 
 from __future__ import annotations
 
 import csv
 import io
+import json
 import re
 import sys
 import urllib.request
+import zipfile
 import zlib
 from pathlib import Path
 
@@ -67,6 +70,17 @@ def ouis() -> int:
     return count
 
 
+def disposable() -> int:
+    files = json.loads(fetch("https://pypi.org/pypi/disposable-email-domains/json"))["urls"]
+    wheel = zipfile.ZipFile(io.BytesIO(fetch(next(f["url"] for f in files if f["filename"].endswith(".whl")))))
+    # The package is read as text, never imported.
+    domains = sorted(set(re.findall(r"'([a-z0-9][a-z0-9.\-]*\.[a-z0-9\-]+)'", wheel.read("disposable_email_domains/__init__.py").decode())))
+    if len(domains) < 3000:
+        raise SystemExit("disposable: the list looks broken, keeping the old one")
+    (DATA / "disposable.z").write_bytes(zlib.compress("\n".join(domains).encode(), 9))
+    return len(domains)
+
+
 if __name__ == "__main__":
-    for job in (suffixes, ouis):
+    for job in (suffixes, ouis, disposable):
         print(f"{job.__name__}: {job()} entries", file=sys.stderr)

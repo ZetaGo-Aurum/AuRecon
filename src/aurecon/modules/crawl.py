@@ -336,7 +336,7 @@ class Crawler:
                 ctx.add("url", url, site, status=200, type="sitemap", count=len(found))
         most = ctx.limit("history")
         for u in urls[:most]:
-            if (clean_url := normal(u)) and ctx.scope.url(clean_url):
+            if (clean_url := normal(urljoin(f"{site.value}/", u))) and ctx.scope.url(clean_url):
                 self._note_host(clean_url)
                 if not STATIC.search(urlsplit(clean_url).path):
                     ctx.add("url", clean_url, self._parent(clean_url, site), source="sitemap")
@@ -408,6 +408,7 @@ class Crawler:
         except (AssertionError, ValueError):  # hopelessly broken markup
             pass
         if LISTING.search(text[:20_000]):
+            page.data["folder"] = True
             ctx.find("directory-listing", page, url)
         if parsed.comments:
             page.data["comments"] = parsed.comments[:10]
@@ -437,6 +438,8 @@ class Crawler:
                 continue
             if not raw or low.startswith(("javascript:", "data:", "#", "about:", "blob:")):
                 continue
+            if raw.startswith("?") and page.data.get("folder"):
+                continue  # the sort links of a directory listing
             try:
                 url = normal(urljoin(parsed.base, raw))
                 host = urlsplit(url).hostname or ""

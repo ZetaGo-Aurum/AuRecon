@@ -77,6 +77,7 @@ class Engine:
         return bool(self.info.get("syn"))
 
     def supports(self, command: str) -> bool:
+        """Whether the binary does this itself, rather than the Python stand-in."""
         return command in self.info.get("commands", ())
 
     @staticmethod
@@ -98,7 +99,7 @@ class Engine:
 
     async def run(self, command: str, options: dict[str, Any] | None = None, lines: Iterable[str] | AsyncIterable[str] = ()) -> AsyncIterator[Event]:
         """Runs one engine command and yields its events, `end` included."""
-        if not self.native:
+        if not self.supports(command):
             from aurecon.core import fallback
 
             async for event in fallback.run(command, options or {}, lines):

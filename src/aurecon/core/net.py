@@ -4,14 +4,18 @@
 from __future__ import annotations
 
 import base64
+import functools
 import os
+import re
 import socket
 import ssl
 import struct
+import zlib
 from dataclasses import dataclass
 from urllib.parse import unquote, urlsplit
 
 from aurecon.core.http import lenient_tls, strict_tls
+from aurecon.core.paths import package_data
 from aurecon.core.proxy import Proxies
 from aurecon.core.targets import is_ip
 
@@ -148,3 +152,27 @@ def offers(host: str, port: int, name: str, version: int, suites: tuple[int, ...
         return False
     picked = server_hello(data)
     return bool(picked and picked[0] == version and (suites is None or picked[1] in suites))
+
+
+@functools.lru_cache(maxsize=1)
+def _oui() -> dict[str, str]:
+    raw = zlib.decompress((package_data() / "oui.z").read_bytes()).decode()
+    table: dict[str, str] = {}
+    for line in raw.splitlines():
+        name, _, prefixes = line.partition("\t")
+        for prefix in prefixes.split(","):
+            if prefix:
+                table[prefix] = name
+    return table
+
+
+def vendor(mac: str) -> str:
+    """The maker of a network card from its MAC address, or an empty string."""
+    hexd = re.sub(r"[^0-9A-Fa-f]", "", mac).upper()
+    if len(hexd) < 6:
+        return ""
+    table = _oui()
+    for width in (9, 7, 6):  # MA-S, MA-M, then MA-L: the most specific registration wins
+        if hexd[:width] in table:
+            return table[hexd[:width]]
+    return ""

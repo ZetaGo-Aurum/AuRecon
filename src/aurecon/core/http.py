@@ -15,6 +15,7 @@ import re
 import ssl
 import sys
 import time
+import warnings
 from collections import defaultdict
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
@@ -134,7 +135,7 @@ class Response:
             words=e.get("words", 0),
             lines=e.get("lines", 0),
             hash=e.get("hash", ""),
-            title=e.get("title") or "",
+            title=" ".join(html.unescape(e.get("title") or "").split()),
             id=e.get("id"),
         )
 
@@ -156,7 +157,9 @@ def lenient_tls() -> ssl.SSLContext:
     ctx.verify_mode = ssl.CERT_NONE
     try:
         ctx.set_ciphers("ALL:@SECLEVEL=0")
-        ctx.minimum_version = ssl.TLSVersion.TLSv1
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", DeprecationWarning)  # old on purpose
+            ctx.minimum_version = ssl.TLSVersion.TLSv1
     except (ssl.SSLError, ValueError):
         pass
     return ctx

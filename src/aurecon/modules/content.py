@@ -26,7 +26,7 @@ from aurecon.core.registry import module
 from aurecon.core.scan import Context, shuffled
 from aurecon.core.targets import is_ip, registrable
 from aurecon.core.text import human_bytes
-from aurecon.modules.crawl import LISTING, Crawler, normal
+from aurecon.modules.crawl import DOCUMENT, LISTING, Crawler, normal
 from aurecon.modules.scripts import path_words
 
 # A guessed name must never set something off, however unlikely that is.
@@ -111,6 +111,9 @@ def sections() -> dict[str, list[str]]:
     return out
 
 
+LEAVE = re.compile(r"log-?_?(?:out|off)|sign-?_?(?:out|off)|keluar", re.IGNORECASE)
+
+
 def technologies(site: Asset) -> set[str]:
     return {str(t) for t in site.data.get("tech", {})}
 
@@ -132,7 +135,9 @@ def word_list(ctx: Context, site: Asset, limit: int) -> list[str]:
             words += [w for extra in table.values() for w in extra]
             if big.exists():
                 words += big.read_text("utf-8", "replace").split()
-    return [w for w in dict.fromkeys(words) if not DESTRUCTIVE.search(w)][:limit]
+    # With the user's own session in the headers, a guessed /logout would end it.
+    signed_in = any(h.lower() in ("cookie", "authorization") for h in ctx.http.extra)
+    return [w for w in dict.fromkeys(words) if not DESTRUCTIVE.search(w) and not (signed_in and LEAVE.search(w))][:limit]
 
 
 class Digger:
@@ -224,7 +229,7 @@ async def listings(ctx: Context, site: Asset, folders: list[str]) -> None:
         page = ctx.add("url", r.url, site, source="listing", status=200, title=r.title, folder=True, files=len(inside))
         ctx.find("directory-listing", page, ", ".join(unquote(u[len(r.url) :]) for u in inside[:15]))
         for u in inside[:500]:
-            ctx.add("url", u, site, source="listing", found_on=r.url)
+            ctx.add("document" if DOCUMENT.search(u) else "url", u, site, source="listing", found_on=r.url)
 
 
 @module(
@@ -246,6 +251,7 @@ async def dirs(ctx: Context) -> None:
         limit = ctx.limit("paths") if i == 0 or ctx.profile.level == 3 else ctx.limit("paths") // 3
         await digger.folder(f"{site.value}/", word_list(ctx, site, limit), ctx.limit("dirs"))
         await listings(ctx, site, parents(ctx, site) + digger.folders)
+        await Inspector(ctx).linked(site)
         fresh = [u for u in digger.pages if (a := ctx.result.get("url", normal(u))) is None or "depth" not in a.data]
         if fresh:  # pages nobody links to often link to more of their kind
             await crawler.site(site, min(len(fresh) * 3, max(20, ctx.limit("pages") // 4)), fresh)
@@ -314,6 +320,14 @@ def what_is(body: bytes) -> str:
     if body[257:262] == b"ustar":
         return "tar"
     return "sql" if SQL.search(body[:8192]) else ""
+
+
+# Files that are rarely meant for visitors: data dumps, editor copies, and archives named like a backup.
+LEFTOVER = re.compile(
+    r"\.(?:sql|sqlite3?|db|mdb|dump|bak|old|orig|save|swp)(?:\.(?:gz|zip|bz2|xz))?$|"
+    r"(?:backup|cadangan|bak|dump|old|lama|source|src|situs|web(?:site)?|www|htdocs|public_html|database|db)[\w.\-]*\.(?:zip|rar|7z|tar|t?gz|tar\.gz|bz2|xz)$",
+    re.IGNORECASE,
+)
 
 
 def expand(names: Iterable[str], host: str) -> list[str]:
@@ -386,6 +400,18 @@ class Inspector:
             head, _, last = url.rpartition("/")
             urls += [f"{head}/.{last}.swp", *(url + s for s in SPARE[: 6 if ctx.profile.level < 3 else 10])]
         self.tally["total"] += len(urls)
+        await self._open(site, urls)
+
+    async def linked(self, site: Asset) -> None:
+        """Dumps and backups that a page or a directory listing points to."""
+        have = {f.asset for f in self.ctx.result.findings.values()}
+        urls = [u.value for u in self.ctx.result.of("url") if u.value.startswith(f"{site.value}/") and u.key not in have and LEFTOVER.search(u.value)]
+        self.tally["total"] += len(urls)
+        await self._open(site, urls[:200])
+
+    async def _open(self, site: Asset, urls: list[str]) -> None:
+        """Reads the first bytes of each address and reports what is really a dump, an archive or source code."""
+        ctx = self.ctx
         candidates = []
         async for r in ctx.engine.fetch(ctx.http, shuffled(urls), max_body=4096, retries=0, headers={**ctx.http.extra, "range": "bytes=0-4095"}):
             self._tick()

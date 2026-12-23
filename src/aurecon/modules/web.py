@@ -246,7 +246,7 @@ async def tech(ctx: Context) -> None:
 
 # ---- configuration ---------------------------------------------------------------
 
-SESSION = re.compile(r"sess|sid$|^sid|auth|token|jwt|login|remember|^connect\.|phpsessid|jsessionid|asp\.net", re.IGNORECASE)
+SESSION = re.compile(r"sess|sesi|sid$|^sid|auth|token|jwt|login|remember|^connect\.|phpsessid|jsessionid|asp\.net", re.IGNORECASE)
 CSRF = re.compile(r"csrf|xsrf", re.IGNORECASE)
 VERSIONED = re.compile(r"[a-z][\w .-]*/\d+\.\d+|^\d+\.\d+(\.\d+)*$|PHP/\d", re.IGNORECASE)
 

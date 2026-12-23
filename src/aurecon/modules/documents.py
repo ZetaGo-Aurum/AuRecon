@@ -81,7 +81,7 @@ async def file(ctx: Context) -> None:
     data = await asyncio.to_thread(path.read_bytes)
     m = await asyncio.to_thread(meta.read, data)
     root = ctx.add(
-        "document", ctx.target, size=human_bytes(size), format=m.kind or what_is(data) or "?", md5=hashlib.md5(data, usedforsecurity=False).hexdigest(),
+        "document", ctx.target, size=human_bytes(size), format=m.kind or what_is(data) or ("text" if data and b"\0" not in data[:4096] else "data"), md5=hashlib.md5(data, usedforsecurity=False).hexdigest(),
         sha1=hashlib.sha1(data, usedforsecurity=False).hexdigest(), sha256=hashlib.sha256(data).hexdigest(), entropy=round(entropy(data[: 1 << 20].decode("latin-1")), 2),
     )  # fmt: skip
     note(ctx, root, m)

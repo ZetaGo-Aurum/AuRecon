@@ -140,6 +140,8 @@ def detect(raw: str) -> Target:
     text = raw.strip()
     if not text:
         raise TargetError(tr("empty target", "target kosong"))
+    if text.lower() in ("wifi", "lan"):
+        return Target(text.lower(), "local")
     if "://" in text:
         return web_target(text)
     if text.startswith("@") and _USER.match(text[1:]):

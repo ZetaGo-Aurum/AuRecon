@@ -30,6 +30,7 @@ WELL_KNOWN = {
     "openid-configuration": "OpenID Connect", "oauth-authorization-server": "OAuth", "assetlinks.json": "Android App Links", "apple-app-site-association": "Apple Universal Links",
     "jwks.json": "JWKS", "nodeinfo": "NodeInfo", "matrix/server": "Matrix", "mta-sts.txt": "MTA-STS", "webfinger": "WebFinger", "ai-plugin.json": "AI plugin", "mcp.json": "MCP", "gpc.json": "GPC",
 }  # fmt: skip
+STRANGER = "https://aurecon-cors-check.example"
 VERBS = ("get", "post", "put", "patch", "delete", "options", "head", "trace")
 INTROSPECTION = """query A{__schema{queryType{name}mutationType{name}subscriptionType{name}types{name kind fields(includeDeprecated:true)
 {name args{name type{name kind ofType{name kind}}}type{name kind ofType{name kind ofType{name kind}}}}}}}""".replace("\n", "")
@@ -337,7 +338,8 @@ async def endpoints(ctx: Context) -> None:
             if not r.error:
                 missing.learn(r, questions[r.url])
         urls = {e.value.replace("{}", "1"): e for e in group[: 400 if ctx.profile.level < 3 else 5000]}
-        async for r in ctx.engine.fetch(ctx.http, list(urls), retries=0, max_body=512 << 10):
+        reflecting: list[Asset] = []
+        async for r in ctx.engine.fetch(ctx.http, list(urls), retries=0, max_body=512 << 10, headers={**ctx.http.extra, "origin": STRANGER}):
             done += 1
             if done % 25 == 0:
                 ctx.progress(done, total)
@@ -347,4 +349,8 @@ async def endpoints(ctx: Context) -> None:
             real = not missing.is_missing(r)
             alive += real
             ctx.add("endpoint", asset.value, status=r.status, type=r.ctype, length=r.length if real else None, dead=None if real else True)
+            if real and r.header("access-control-allow-origin") == STRANGER and r.header("access-control-allow-credentials").lower() == "true":
+                reflecting.append(asset)
+        if reflecting:
+            ctx.find("cors-reflect", reflecting[0], f"Origin: {STRANGER} -> {', '.join(sorted(a.value for a in reflecting)[:8])}")
     ctx.progress(total, total, tr(f"{alive} of {total} answer", f"{alive} dari {total} menjawab"))

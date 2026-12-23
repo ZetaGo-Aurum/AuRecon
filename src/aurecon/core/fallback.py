@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-AuRecon-Gold-1.0
 """The engine's commands in pure Python, for platforms without a binary.
 
-Same options, same events. Raw-packet features (SYN scan, traceroute, UDP
-probes, monitor of beacon frames) need the engine and say so.
+Same options, same events. Raw-packet features (SYN scan, UDP probes) need the
+engine and say so; ping and traceroute go through the system's own tools.
 """
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ import ipaddress
 import json
 import os
 import re
+import shutil
 import socket
 import subprocess
 import time
@@ -61,7 +62,7 @@ def parse_ports(text: str) -> list[int]:
 
 
 async def run(command: str, options: dict[str, Any], lines: Lines) -> AsyncIterator[Event]:
-    commands = {"scan": _scan, "extract": _extract, "ping": _ping, "iface": _iface, "neigh": _neigh}
+    commands = {"scan": _scan, "extract": _extract, "ping": _ping, "iface": _iface, "neigh": _neigh, "trace": _trace}
     if command not in commands:
         yield {"t": "error", "code": "unsupported", "msg": f"'{command}' needs aurecon-engine"}
         return
@@ -196,7 +197,7 @@ async def _extract(options: dict[str, Any], lines: Lines) -> AsyncIterator[Event
 # ---- local network ----------------------------------------------------------
 
 
-async def _output(*argv: str, timeout: float = 10) -> str:
+async def output(*argv: str, timeout: float = 10) -> str:
     try:
         process = await asyncio.create_subprocess_exec(
             *argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env={**os.environ, "LC_ALL": "C"}
@@ -219,7 +220,7 @@ async def _ping(options: dict[str, Any], lines: Lines) -> AsyncIterator[Event]:
 
     async def one(ip: str) -> Event | None:
         argv = ["ping", "-n", "1", "-w", str(wait * 1000), ip] if os.name == "nt" else ["ping", "-c", "1", "-W", str(wait), ip]
-        text = await _output(*argv, timeout=wait + 2)
+        text = await output(*argv, timeout=wait + 2)
         m = re.search(r"(?i)ttl[=:](\d+).*?[=<]([\d.]+) ?ms|[=<]([\d.]+) ?ms.*?ttl[=:](\d+)", text)
         if not m:
             return None
@@ -252,11 +253,43 @@ async def _iface(_options: dict[str, Any], _lines: Lines) -> AsyncIterator[Event
 
 
 async def _neigh(_options: dict[str, Any], _lines: Lines) -> AsyncIterator[Event]:
-    text = await _output("arp", "-a")
+    text = await output("arp", "-a")
     for m in re.finditer(r"\(?(\d+\.\d+\.\d+\.\d+)\)?\s+(?:at\s+)?((?:[0-9a-fA-F]{1,2}[:-]){5}[0-9a-fA-F]{1,2})", text):
         mac = ":".join(p.zfill(2) for p in re.split("[:-]", m.group(2).lower()))
         if mac not in ("ff:ff:ff:ff:ff:ff", "00:00:00:00:00:00"):
             yield {"t": "neigh", "ip": m.group(1), "mac": mac, "iface": ""}
+    yield {"t": "end"}
+
+
+def hops(text: str, target: str) -> list[Event]:
+    """Reads traceroute, tracepath and tracert, whose lines all start with the hop number."""
+    out: dict[int, Event] = {}
+    for line in text.splitlines():
+        if not (m := re.match(r"\s*(\d+)\??:?\s+(.*)", line)):
+            continue
+        ip = re.search(r"(?<![\d.])(\d{1,3}(?:\.\d{1,3}){3})(?![\d.])", m[2])
+        ms = re.search(r"<?([\d.]+) ?ms", m[2])
+        ttl = int(m[1])
+        if ttl not in out or (ip and not out[ttl]["ip"]):
+            out[ttl] = {"t": "hop", "ttl": ttl, "ip": ip[1] if ip else None, "ms": float(ms[1]) if ms else None, "reached": bool(ip) and ip[1] == target}
+    return [out[k] for k in sorted(out)]
+
+
+async def _trace(options: dict[str, Any], _lines: Lines) -> AsyncIterator[Event]:
+    ip, most = str(ipaddress.ip_address(options["ip"])), str(options.get("max", 30))
+    if os.name == "nt":
+        argv = ["tracert", "-d", "-h", most, "-w", "1000", ip]
+    elif shutil.which("traceroute"):
+        argv = ["traceroute", "-n", "-q", "1", "-w", "2", "-m", most, ip]
+    elif shutil.which("tracepath"):
+        argv = ["tracepath", "-n", "-m", most, ip]
+    else:
+        yield {"t": "error", "code": "unsupported", "msg": "no traceroute tool found"}
+        return
+    for hop in hops(await output(*argv, timeout=90), ip):
+        yield hop
+        if hop["reached"]:
+            break
     yield {"t": "end"}
 
 
@@ -277,7 +310,7 @@ async def http(options: dict[str, Any], lines: AsyncIterable[str], client: Http)
         r = await client.request(
             job["url"],
             job.get("method") or options.get("method", "GET"),
-            headers={**job.get("headers", {}), **({"host": job["host"]} if job.get("host") else {})},
+            headers={**(options.get("headers") or {}), **job.get("headers", {}), **({"host": job["host"]} if job.get("host") else {})},
             content=(job.get("data") or "").encode() or None,
             follow=int(options.get("follow", 0)),
             limit=limit,

@@ -205,6 +205,21 @@ fn dispatch(command: &str, args: &Args, out: &Out) -> Result<(), String> {
     result
 }
 
+/// What this build can do. Python fills the gaps with the system's own tools.
+fn commands() -> Vec<&'static str> {
+    let mut list = vec!["scan", "udp", "dns", "http", "extract", "ping", "iface"];
+    if cfg!(any(target_os = "linux", target_os = "android")) {
+        list.push("trace");
+    }
+    if cfg!(any(target_os = "linux", windows)) {
+        list.push("wifi"); // Android and macOS only let system services see the radio
+    }
+    if cfg!(any(target_os = "linux", target_os = "android", target_os = "macos", windows)) {
+        list.push("neigh");
+    }
+    list
+}
+
 fn main() -> ExitCode {
     let mut argv = std::env::args().skip(1);
     let command = argv.next().unwrap_or_else(|| "help".into());
@@ -216,7 +231,7 @@ fn main() -> ExitCode {
         let info = json!({
             "t": "version", "name": "aurecon-engine", "version": env!("CARGO_PKG_VERSION"), "protocol": 1,
             "os": std::env::consts::OS, "arch": std::env::consts::ARCH,
-            "commands": ["scan", "udp", "dns", "http", "extract", "ping", "trace", "wifi", "iface", "neigh"],
+            "commands": commands(),
             "syn": cfg!(any(target_os = "linux", target_os = "android")),
         });
         println!("{info}");

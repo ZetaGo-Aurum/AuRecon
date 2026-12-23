@@ -13,6 +13,7 @@ A plugin is a Python file in the `plugins` folder of the data directory:
 
 from __future__ import annotations
 
+import functools
 import importlib
 import importlib.util
 import pkgutil
@@ -66,10 +67,9 @@ def module(
     return register
 
 
+@functools.lru_cache(maxsize=1)
 def load() -> dict[str, Module]:
     """Imports the built-in modules and the user's plugins once."""
-    if MODULES:
-        return MODULES
     import aurecon.modules as package
 
     for info in pkgutil.iter_modules(package.__path__):
