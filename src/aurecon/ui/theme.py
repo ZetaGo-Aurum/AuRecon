@@ -103,6 +103,14 @@ def rich_theme(name: str = "gold") -> Theme:
     return Theme(styles)
 
 
+def css(name: str = "gold") -> str:
+    """The palette as variables for the web interface and the HTML report."""
+    p = PALETTES.get(name, PALETTES["gold"])
+    names = {k: getattr(p, k) for k in ("bright", "metal", "deep", "ground", "surface", "raised", "ink", "muted")}
+    names |= {s.label: color for s, color in SEVERITY_COLORS.items()} | {"good": GOOD}
+    return ":root{" + ";".join(f"--{k}:{v}" for k, v in names.items()) + "}\n"
+
+
 def console(*, stderr: bool = False, theme: str = "gold", **kw: object) -> Console:
     from rich.console import Console
 

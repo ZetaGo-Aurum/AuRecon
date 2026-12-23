@@ -21,7 +21,7 @@ else:  # pragma: no cover - exercised on Python 3.10 only
 # section.key -> (default, description)
 SETTINGS: dict[str, tuple[Any, T]] = {
     "general.language": ("auto", T("Interface language: auto, en or id", "Bahasa tampilan: auto, en, atau id")),
-    "general.theme": ("gold", T("TUI theme: gold, white-gold or rose-gold", "Tema TUI: gold, white-gold, atau rose-gold")),
+    "general.theme": ("gold", T("Theme: gold, white-gold or rose-gold", "Tema: gold, white-gold, atau rose-gold")),
     "general.region": ("auto", T("Country for local phone numbers, e.g. ID", "Negara untuk nomor telepon lokal, mis. ID")),
     "scan.profile": ("standard", T("Default depth: passive, quick, standard or deep", "Kedalaman bawaan: passive, quick, standard, atau deep")),
     "scan.concurrency": (30, T("Parallel HTTP requests", "Jumlah request HTTP paralel")),
@@ -45,6 +45,13 @@ SETTINGS: dict[str, tuple[Any, T]] = {
     "keys.numverify": ("", T("Numverify API key", "API key Numverify")),
     "keys.merklemap": ("", T("MerkleMap API key", "API key MerkleMap")),
     "legal.accepted": (False, T("Terms of use accepted", "Ketentuan pemakaian sudah disetujui")),
+}
+
+CHOICES: dict[str, tuple[str, ...]] = {
+    "general.language": ("auto", "en", "id"),
+    "general.theme": ("gold", "white-gold", "rose-gold"),
+    "scan.profile": ("passive", "quick", "standard", "deep"),
+    "network.doh": ("auto", "always", "never"),
 }
 
 
@@ -75,7 +82,10 @@ def _coerce(name: str, value: Any) -> Any:
         return number
     if isinstance(default, list):
         return [str(v).strip() for v in (value if isinstance(value, list) else str(value).split(",")) if str(v).strip()]
-    return str(value)
+    text = str(value).strip()
+    if name in CHOICES and text not in CHOICES[name]:
+        raise ConfigError(f"{name}: {', '.join(CHOICES[name])}")
+    return text
 
 
 class Config:

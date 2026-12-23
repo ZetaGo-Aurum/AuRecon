@@ -37,7 +37,8 @@ def _render(items: list[RenderableType]) -> str:
     out = console(width=width, file=io.StringIO(), force_terminal=colour.is_terminal, color_system=colour.color_system if colour.is_terminal else None)
     for item in items:
         out.print(item)
-    return str(out.file.getvalue()).rstrip()  # type: ignore[attr-defined]
+    text = str(out.file.getvalue())  # type: ignore[attr-defined]
+    return "\n".join(line.rstrip() for line in text.splitlines()).rstrip()
 
 
 def _pairs(rows: list[tuple[str, str]], first: int = 0) -> Table:
@@ -111,7 +112,8 @@ class Group(click.Group):
     command_class = Command
 
     def get_help(self, ctx: click.Context) -> str:
-        items: list[RenderableType] = [Text(self.help or ""), Text()]
+        usage = Text.assemble((tr("Usage: ", "Pemakaian: "), "au.muted"), (f"{ctx.command_path} {tr('COMMAND', 'PERINTAH')}", "bold"))
+        items: list[RenderableType] = [usage, Text(), Text(self.help or ""), Text()]
         items.append(_pairs([(f"{ctx.command_path} {n}", str(c.short_help or c.help or "")) for n, c in self.commands.items()]))
         return _render(items)
 

@@ -84,6 +84,7 @@ ignore = [
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]
+filterwarnings = ["ignore:Using `httpx` with `starlette.testclient`"]
 addopts = "-q"
 
 [tool.mypy]

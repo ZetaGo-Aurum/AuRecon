@@ -19,7 +19,8 @@ from aurecon.core.models import KINDS, Asset, Finding, ScanResult, Severity
 from aurecon.core.score import score
 from aurecon.core.text import human_time
 from aurecon.report.tree import Node, build
-from aurecon.report.words import CONFIDENCE_NAMES, SEVERITY_NAMES, STATUS_NAMES, facts, kind_name, number, plural, short, summary
+from aurecon.report.view import grouped, where
+from aurecon.report.words import CONFIDENCE_NAMES, SEVERITY_NAMES, STATUS_NAMES, facts, kind_name, number, plural, summary
 from aurecon.ui.theme import GOOD, SEVERITY_COLORS, glyphs
 
 if TYPE_CHECKING:
@@ -33,17 +34,6 @@ def badge(level: Severity, word: bool = True) -> Text:
     mark = glyphs().severity[level]
     style = ("bold " if level >= Severity.HIGH else "") + SEVERITY_COLORS[level]
     return Text(f"{mark} {str(SEVERITY_NAMES[level]).upper():<8}" if word else mark, style)
-
-
-def where(f: Finding, r: ScanResult) -> str:
-    """The asset of a finding, shortened to what the reader needs."""
-    kind, _, value = f.asset.partition(":")
-    asset = r.assets.get(f.asset)
-    if asset and kind == "wifi":
-        return short(asset)
-    if asset and kind == "secret" and asset.data.get("file"):
-        return f"{asset.data.get('value') or value}  {asset.data['file']}"
-    return value if value != r.target else ""
 
 
 def finding_line(f: Finding, r: ScanResult) -> Text:
@@ -119,14 +109,6 @@ def grade(r: ScanResult) -> Text | None:
 
 def rule(title: str) -> Rule:
     return Rule(Text(title, "au"), style="au.dim", align="left")
-
-
-def grouped(r: ScanResult) -> list[list[Finding]]:
-    """The same finding on many assets is one entry."""
-    groups: dict[tuple[str, Severity, str], list[Finding]] = {}
-    for f in r.sorted_findings():
-        groups.setdefault((f.id, f.severity, describe(f)[0]), []).append(f)
-    return list(groups.values())
 
 
 def findings(r: ScanResult, *, details: bool = False, least: Severity = Severity.INFO, places: int = 3) -> RenderableType:

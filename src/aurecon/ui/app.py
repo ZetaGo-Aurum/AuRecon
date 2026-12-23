@@ -23,7 +23,7 @@ from textual.widgets.tree import TreeNode
 
 from aurecon import guide
 from aurecon.core import profiles
-from aurecon.core.config import SETTINGS, Config, ConfigError
+from aurecon.core.config import CHOICES, SETTINGS, Config, ConfigError
 from aurecon.core.findings import CATALOGUE, describe
 from aurecon.core.i18n import set_language, tr
 from aurecon.core.legal import NOTICE
@@ -37,8 +37,9 @@ from aurecon.core.targets import TargetError
 from aurecon.core.text import human_time
 from aurecon.report import export
 from aurecon.report.tree import Node, build
+from aurecon.report.view import subject, where
 from aurecon.report.words import STATUS_NAMES, facts, kind_name, number, summary
-from aurecon.ui.render import badge, counts, grade, severity_counts, where
+from aurecon.ui.render import badge, counts, grade, severity_counts
 from aurecon.ui.theme import GOOD, PALETTES, SEVERITY_COLORS, Palette, banner, glyphs, rich_theme
 
 SHOWN = 400  # children per branch and rows per table; more only slow the screen down
@@ -516,7 +517,7 @@ class ScanScreen(Screen[None]):
     def draw(self, everything: bool = False) -> None:
         r = self.result
         narrow = self.has_class("-narrow")
-        head = Text.assemble(("Au ", f"bold {self.palette.bright}"), (r.target if r.target != "local" else str(TARGETS[r.kind]), "bold"), no_wrap=True, overflow="ellipsis")
+        head = Text.assemble(("Au ", f"bold {self.palette.bright}"), (subject(r), "bold"), no_wrap=True, overflow="ellipsis")
         if not self.running and (mark := grade(r)):
             head.append("  ").append_text(mark)
         profile = PROFILES.get(r.profile)
@@ -720,9 +721,6 @@ class ScanScreen(Screen[None]):
 # ---- settings and guide -------------------------------------------------------------
 
 
-CHOICES = {"general.language": ("auto", "en", "id"), "general.theme": tuple(PALETTES), "scan.profile": tuple(PROFILES), "network.doh": ("auto", "always", "never")}
-
-
 class Settings(Screen[None]):
     BINDINGS: ClassVar[list[BindingType]] = [Binding("ctrl+s", "save", tr("Save", "Simpan")), Binding("escape", "app.pop_screen", tr("Back", "Kembali"))]
 
@@ -741,7 +739,7 @@ class Settings(Screen[None]):
                 yield Static(Text(str(about)), classes="about")
                 value, id = cfg.get(name), name.replace(".", "-")
                 if name in CHOICES:
-                    yield Select([(c, c) for c in CHOICES[name]], value=value if value in CHOICES[name] else default, allow_blank=False, id=id)
+                    yield Select([(c, c) for c in CHOICES[name]], value=value, allow_blank=False, id=id)
                 elif isinstance(default, bool):
                     yield Switch(value, id=id)
                 else:

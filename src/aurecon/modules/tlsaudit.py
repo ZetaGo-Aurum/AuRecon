@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
 from aurecon.core import der, net
+from aurecon.core.aio import Crew
 from aurecon.core.i18n import T, tr
 from aurecon.core.models import Asset, Contact, Severity
 from aurecon.core.registry import module
@@ -93,20 +94,19 @@ async def tls(ctx: Context) -> None:
             names.update(await inspect(ctx, asset, host, port, name, ctx.contact == Contact.ACTIVE))
             ctx.progress(len(seen), note=tr(f"{len(ctx.result.of('cert'))} certificates", f"{len(ctx.result.of('cert'))} sertifikat"))
 
-    tasks = []
-    async for site in ctx.each("site", "probe", "webports"):
-        parts = urlsplit(site.value)
-        host = parts.hostname or ""
-        if parts.scheme == "https" and len(seen) < most and (host, parts.port or 443) not in seen:
-            seen.add((host, parts.port or 443))
-            address = (await ctx.dns.addresses(host))[:1] if ctx.dns.distrust_system and not ctx.http.proxies.for_url(site.value) else []
-            tasks.append(asyncio.ensure_future(one(site, address[0] if address else host, parts.port or 443, host)))
-    for port in ctx.result.of("port"):  # mail servers and other TLS services
-        number = int(port.data.get("port", 0))
-        ip = port.value.rpartition(":")[0]
-        name = str(port.data.get("name") or "") or ip
-        if port.data.get("tls") and "http" not in str(port.data.get("service")) and (name, number) not in seen and len(seen) < most:
-            seen.add((name, number))
-            tasks.append(asyncio.ensure_future(one(port, ip, number, name)))
-    await asyncio.gather(*tasks)
+    async with Crew() as crew:
+        async for site in ctx.each("site", "probe", "webports"):
+            parts = urlsplit(site.value)
+            host = parts.hostname or ""
+            if parts.scheme == "https" and len(seen) < most and (host, parts.port or 443) not in seen:
+                seen.add((host, parts.port or 443))
+                address = (await ctx.dns.addresses(host))[:1] if ctx.dns.distrust_system and not ctx.http.proxies.for_url(site.value) else []
+                crew.start(one(site, address[0] if address else host, parts.port or 443, host))
+        for port in ctx.result.of("port"):  # mail servers and other TLS services
+            number = int(port.data.get("port", 0))
+            ip = port.value.rpartition(":")[0]
+            name = str(port.data.get("name") or "") or ip
+            if port.data.get("tls") and "http" not in str(port.data.get("service")) and (name, number) not in seen and len(seen) < most:
+                seen.add((name, number))
+                crew.start(one(port, ip, number, name))
     await late(ctx, names, "certificate")

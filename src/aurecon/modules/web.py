@@ -11,6 +11,7 @@ from collections.abc import AsyncIterator
 from typing import Any
 from urllib.parse import urljoin, urlsplit
 
+from aurecon.core.aio import Crew
 from aurecon.core.http import Response
 from aurecon.core.i18n import T, tr
 from aurecon.core.mmh3 import favicon
@@ -239,8 +240,9 @@ async def tech(ctx: Context) -> None:
         if f.status == 200 and f.body and "html" not in f.ctype:
             ctx.add("site", site.value, favicon=favicon(f.body), favicon_url=icon)
 
-    tasks = [asyncio.ensure_future(one(site)) async for site in ctx.each("site", "probe", "webports")]
-    await asyncio.gather(*tasks)
+    async with Crew() as crew:
+        async for site in ctx.each("site", "probe", "webports"):
+            crew.start(one(site))
     ctx.note(tr(f"{len(names)} products", f"{len(names)} produk"))
 
 
@@ -327,8 +329,9 @@ async def headers(ctx: Context) -> None:
             if trace.status == 200 and "x-aurecon: trace" in trace.text.lower():
                 ctx.find("trace-enabled", site, "TRACE / -> 200")
 
-    tasks = [asyncio.ensure_future(one(site)) async for site in ctx.each("site", "probe", "webports")]
-    await asyncio.gather(*tasks)
+    async with Crew() as crew:
+        async for site in ctx.each("site", "probe", "webports"):
+            crew.start(one(site))
     redirected: set[str] = ctx.shared.get("https_only", set())
     sites = {s.value for s in ctx.result.of("site")}
     for site in ctx.result.of("site"):

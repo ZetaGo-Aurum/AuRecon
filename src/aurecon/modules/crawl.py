@@ -15,6 +15,7 @@ from collections import Counter, deque
 from html.parser import HTMLParser
 from urllib.parse import parse_qsl, unquote, urlencode, urljoin, urlsplit
 
+from aurecon.core.aio import Crew
 from aurecon.core.http import Response
 from aurecon.core.i18n import T, tr
 from aurecon.core.models import Asset
@@ -295,6 +296,7 @@ class Crawler:
         finally:
             for task in running:
                 task.cancel()
+            await asyncio.gather(*running, return_exceptions=True)
             self.planned -= budget - used
         if queue:
             ctx.log("info", tr(f"{site.value}: page limit reached, {len(queue)} not visited", f"{site.value}: batas halaman tercapai, {len(queue)} tidak dikunjungi"))
@@ -526,12 +528,10 @@ class Crawler:
 )
 async def crawl(ctx: Context) -> None:
     crawler = Crawler(ctx)
-    tasks = []
-    async for site in ctx.each("site", "probe", "webports"):
-        if site.data.get("twin") or len(tasks) >= ctx.limit("sites") or int(site.data.get("status", 0)) >= 500:
-            continue
-        budget = ctx.limit("pages") if not tasks else max(10, ctx.limit("pages") // 4)
-        tasks.append(asyncio.ensure_future(crawler.site(site, budget)))
-    await asyncio.gather(*tasks)
+    async with Crew() as crew:
+        async for site in ctx.each("site", "probe", "webports"):
+            if site.data.get("twin") or len(crew) >= ctx.limit("sites") or int(site.data.get("status", 0)) >= 500:
+                continue
+            crew.start(crawler.site(site, ctx.limit("pages") if not len(crew) else max(10, ctx.limit("pages") // 4)))
     await late(ctx, crawler.names, "page")
     ctx.note(tr(f"{crawler.fetched} pages", f"{crawler.fetched} halaman"))

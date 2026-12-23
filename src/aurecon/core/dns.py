@@ -146,6 +146,13 @@ class Resolver:
                 return reply
         return await self._https(q) if self.policy != "never" else None
 
+    async def close(self) -> None:
+        """Ends questions nobody waits for any more."""
+        waiting = [t for t in (*self._cache.values(), self._checking) if t and not t.done()]
+        for task in waiting:
+            task.cancel()
+        await asyncio.gather(*waiting, return_exceptions=True)
+
     # ---- the lie detector --------------------------------------------------
 
     async def check(self) -> None:
@@ -247,9 +254,13 @@ class Resolver:
                     return None
             return answer
 
-        async for found in pool(one, names, 48 if self.doh else 150):
-            if found:
-                yield self._remember(found)
+        try:
+            async for found in pool(one, names, 48 if self.doh else 150):
+                if found:
+                    yield self._remember(found)
+        finally:
+            for trap in traps.values():
+                trap.cancel()
 
     def _remember(self, answer: Answer) -> Answer:
         done: asyncio.Future[Answer] = asyncio.get_running_loop().create_future()

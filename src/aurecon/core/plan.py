@@ -7,7 +7,7 @@ permission rule is the same everywhere: active work needs a yes for that target.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -116,3 +116,35 @@ def as_kind(text: str, kind: str) -> Target:
     if found.kind != kind:
         raise TargetError(tr(f"'{text}' is a {KINDS[found.kind]}, not a {KINDS[kind]}", f"'{text}' adalah {KINDS[found.kind]}, bukan {KINDS[kind]}"))
     return found
+
+
+def read_options(o: Mapping[str, Any]) -> dict[str, Any]:
+    """Options from the command line or the web form as the scan understands them."""
+    out: dict[str, Any] = {}
+    for name in ("pages", "depth", "names_file", "paths_file", "extensions", "max_time", "ignore_robots", "scan_cdn", "iface", "ssid", "mode"):
+        if o.get(name):
+            out[name] = o[name]
+    headers = {}
+    for line in o.get("header") or ():
+        key, colon, value = line.partition(":")
+        if not colon or not key.strip() or "\n" in line or "\r" in line:
+            raise TargetError(tr(f"'{line}' is not a header; write 'Name: value'", f"'{line}' bukan header; tulis 'Nama: nilai'"))
+        headers[key.strip()] = value.strip()
+    if headers:
+        out["headers"] = headers
+    for name in ("include", "exclude"):
+        if o.get(name):
+            out[name] = list(o[name])
+    if ports := (o.get("ports") or "").strip().lower():
+        if ports.startswith("top"):
+            if not ports[3:].isdigit():
+                raise TargetError(tr(f"'{ports}': write top100, top1000 ...", f"'{ports}': tulis top100, top1000 ..."))
+            out["ports"] = int(ports[3:])
+        else:
+            chosen = "1-65535" if ports == "all" else ports.replace(" ", "")
+            for part in chosen.split(","):
+                low, _, high = part.partition("-")
+                if not low.isdigit() or not (high or low).isdigit() or not 0 < int(low) <= int(high or low) <= 65535:
+                    raise TargetError(tr(f"'{part}' is not a port", f"'{part}' bukan port"))
+            out["port_list"] = chosen
+    return out

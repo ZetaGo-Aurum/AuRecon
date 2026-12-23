@@ -5,13 +5,13 @@ from __future__ import annotations
 
 import os
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import click
 
-from aurecon import DEFAULT_PORT, NAME, __version__
+from aurecon import NAME, __version__
 from aurecon.core import paths
 from aurecon.core.i18n import T, set_language, tr
 from aurecon.ui.help import Command, Group, Main
@@ -56,7 +56,7 @@ def fail(message: object, code: int = FAILED) -> Any:
 
 @click.group(cls=Main, invoke_without_command=True, context_settings={"help_option_names": ["-h", "--help"], "max_content_width": 100})
 @click.option("--lang", metavar="LANG", help=tr("Language: en or id", "Bahasa: en atau id"))
-@click.version_option(__version__, "-V", "--version", prog_name=NAME)
+@click.version_option(__version__, "-V", "--version", prog_name=NAME, message="%(prog)s %(version)s", help=tr("Show the version", "Tampilkan versi"))
 @click.pass_context
 def cli(ctx: click.Context, lang: str | None) -> None:
     if lang:
@@ -99,7 +99,7 @@ def scan_options(f: Callable[..., Any]) -> Callable[..., Any]:
         click.option("--show-secrets", is_flag=True, help=tr("Do not mask found secrets", "Jangan samarkan rahasia yang ditemukan")),
         click.option("--details", is_flag=True, help=tr("Explain every finding and its fix", "Jelaskan tiap temuan dan perbaikannya")),
         click.option("--json", "as_json", is_flag=True, help=tr("Stream every event as a JSON line", "Alirkan tiap kejadian sebagai baris JSON")),
-        click.option("--print", "kind", metavar="KIND", help=tr("Print only values: subdomain, url, live, ip, port, email ...", "Cetak nilainya saja: subdomain, url, live, ip, port, email ...")),
+        click.option("--print", "wanted", metavar="KIND", help=tr("Print only values: subdomain, url, live, ip, port, email ...", "Cetak nilainya saja: subdomain, url, live, ip, port, email ...")),
         click.option("-q", "--quiet", is_flag=True, help=tr("Only the result, no progress", "Hanya hasil, tanpa kemajuan")),
         click.option("--no-save", is_flag=True, help=tr("Do not keep this scan in the history", "Jangan simpan pemindaian ini ke riwayat")),
         click.option("--fail-on", type=click.Choice(["info", "low", "medium", "high", "critical"]), help=tr("Exit code 3 if a finding is at least this severe", "Kode keluar 3 bila ada temuan setingkat ini atau lebih")),
@@ -111,38 +111,6 @@ def scan_options(f: Callable[..., Any]) -> Callable[..., Any]:
 
 def _split(text: str | None) -> list[str]:
     return [x.strip() for x in (text or "").split(",") if x.strip()]
-
-
-def _options(o: dict[str, Any]) -> dict[str, Any]:
-    """Command-line options as the scan understands them."""
-    out: dict[str, Any] = {}
-    for name in ("pages", "depth", "names_file", "paths_file", "extensions", "max_time", "ignore_robots", "scan_cdn", "iface", "ssid", "mode"):
-        if o.get(name):
-            out[name] = o[name]
-    if o.get("header"):
-        headers = {}
-        for line in o["header"]:
-            key, colon, value = line.partition(":")
-            if not colon or not key.strip() or "\n" in line or "\r" in line:
-                fail(tr(f"'{line}' is not a header; write 'Name: value'", f"'{line}' bukan header; tulis 'Nama: nilai'"), 2)
-            headers[key.strip()] = value.strip()
-        out["headers"] = headers
-    for name in ("include", "exclude"):
-        if o.get(name):
-            out[name] = list(o[name])
-    if ports := (o.get("ports") or "").strip().lower():
-        if ports.startswith("top"):
-            if not ports[3:].isdigit():
-                fail(tr(f"'{ports}': write top100, top1000 ...", f"'{ports}': tulis top100, top1000 ..."), 2)
-            out["ports"] = int(ports[3:])
-        else:
-            chosen = "1-65535" if ports == "all" else ports.replace(" ", "")
-            for part in chosen.split(","):
-                low, _, high = part.partition("-")
-                if not low.isdigit() or not (high or low).isdigit() or not 0 < int(low) <= int(high or low) <= 65535:
-                    fail(tr(f"'{part}' is not a port", f"'{part}' bukan port"), 2)
-            out["port_list"] = chosen
-    return out
 
 
 def _config(o: dict[str, Any]) -> Config:
@@ -232,7 +200,7 @@ def run(text: str, *, kind: str = "", focus: tuple[str, ...] = (), leave: tuple[
     from aurecon.core import profiles
     from aurecon.core.config import ConfigError
     from aurecon.core.models import Severity
-    from aurecon.core.plan import Plan
+    from aurecon.core.plan import Plan, read_options
     from aurecon.core.store import Store
     from aurecon.core.targets import TargetError
     from aurecon.report import export
@@ -251,10 +219,10 @@ def run(text: str, *, kind: str = "", focus: tuple[str, ...] = (), leave: tuple[
     for name in o.get("output") or ():
         if not export.format_of(name):
             fail(tr(f"'{name}': unknown report type; use {', '.join(export.FORMATS)}", f"'{name}': jenis laporan tidak dikenal; pakai {', '.join(export.FORMATS)}"), 2)
-    if (wanted := o.get("kind")) and wanted not in (*export.KINDS, "live"):
+    if (wanted := o.get("wanted")) and wanted not in (*export.KINDS, "live"):
         fail(tr(f"no kind '{wanted}'; choose from: live, {', '.join(export.KINDS)}", f"tidak ada jenis '{wanted}'; pilih dari: live, {', '.join(export.KINDS)}"), 2)
     try:
-        plan = Plan.make(text, profile, kind=kind, only=[*focus, *_split(o.get("only"))], also=_split(o.get("also")), skip=[*leave, *_split(o.get("skip"))], options=_options(o))
+        plan = Plan.make(text, profile, kind=kind, only=[*focus, *_split(o.get("only"))], also=_split(o.get("also")), skip=[*leave, *_split(o.get("skip"))], options=read_options(o))
     except TargetError as e:
         fail(e, 2)
     _accept(cfg, bool(o.get("yes")), notes)
@@ -298,20 +266,28 @@ def run(text: str, *, kind: str = "", focus: tuple[str, ...] = (), leave: tuple[
     return result
 
 
-def run_all(targets: tuple[str, ...], **o: Any) -> None:
-    """Several targets one after the other; `-` reads them from standard input."""
-    wanted: list[str] = []
+def _wanted(targets: tuple[str, ...]) -> list[str]:
+    """The targets of a command; `-` reads them from standard input."""
+    out: list[str] = []
     for t in targets:
-        wanted += [x.strip() for x in sys.stdin if x.strip() and not x.startswith("#")] if t == "-" else [t]
-    if not wanted:
+        out += [x.strip() for x in sys.stdin if x.strip() and not x.startswith("#")] if t == "-" else [t]
+    if not out:
         fail(tr("no target given", "target belum diisi"), 2)
+    return list(dict.fromkeys(out))
+
+
+def _end(results: Iterable[ScanResult]) -> None:
+    """Runs scans one after the other and leaves with the code that says how it went."""
     code = 0
-    for text in dict.fromkeys(wanted):
-        result = run(text, **o)
+    for result in results:
         code = max(code, result.options.pop("_exit"))
         if result.status == "cancelled":
             raise SystemExit(130)
     raise SystemExit(code)
+
+
+def run_all(targets: tuple[str, ...], **o: Any) -> None:
+    _end(run(text, **o) for text in _wanted(targets))
 
 
 @cli.command(cls=Command, short_help=tr("Scan any target (the default)", "Pindai target apa saja (bawaan)"))
@@ -354,8 +330,7 @@ def _part(name: str, about: T, modules: dict[str, tuple[str, ...]], leave: tuple
     def command(targets: tuple[str, ...], **o: Any) -> None:
         from aurecon.core.targets import TargetError, detect
 
-        code = 0
-        for text in targets:
+        def one(text: str) -> ScanResult:
             try:
                 kind = detect(text).kind
             except TargetError as e:
@@ -364,9 +339,9 @@ def _part(name: str, about: T, modules: dict[str, tuple[str, ...]], leave: tuple
                 from aurecon.core.plan import KINDS
 
                 fail(tr(f"'{name}' does not work on a {KINDS[kind]}", f"'{name}' tidak berlaku untuk {KINDS[kind]}"), 2)
-            result = run(text, focus=modules[kind], leave=() if o.get("ports") else leave, **o)
-            code = max(code, result.options.pop("_exit"))
-        raise SystemExit(code)
+            return run(text, focus=modules[kind], leave=() if o.get("ports") else leave, **o)
+
+        _end(one(text) for text in _wanted(targets))
 
 
 for _name, (_about, _modules, _leave) in PARTS.items():
@@ -403,13 +378,13 @@ for _name, _about in KIND_COMMANDS.items():
 @click.option("--mode", type=click.Choice(["listen", "cached", "probe"]), help=tr("listen: wait for beacons; cached: what the system already knows; probe: also ask", "listen: menunggu sinyal; cached: yang sudah diketahui sistem; probe: ikut bertanya"))
 @scan_options
 def wifi(**o: Any) -> None:
-    raise SystemExit(run("wifi", kind="wifi", **o).options.pop("_exit"))
+    _end([run("wifi", kind="wifi", **o)])
 
 
 @cli.command(cls=Command, short_help=tr("Devices in your own network", "Perangkat di jaringan Anda sendiri"), help=tr("Finds the devices in the network this machine is connected to, with maker, name and open ports.", "Mencari perangkat di jaringan tempat mesin ini tersambung, beserta pembuat, nama, dan port terbukanya."))
 @scan_options
 def lan(**o: Any) -> None:
-    raise SystemExit(run("lan", kind="lan", **o).options.pop("_exit"))
+    _end([run("lan", kind="lan", **o)])
 
 
 @cli.command(cls=Command, short_help=tr("Search-engine links to open by hand", "Tautan mesin pencari untuk dibuka sendiri"), help=tr("Writes search links about a domain. Search engines forbid automated queries, so AuRecon never sends them.", "Menulis tautan pencarian tentang sebuah domain. Mesin pencari melarang kueri otomatis, jadi AuRecon tidak pernah mengirimnya."))
@@ -446,17 +421,18 @@ def tui(target: str | None = None, profile: str | None = None) -> None:
 
 @cli.command(cls=Command, short_help=tr("Web interface in your browser", "Antarmuka web di browser"), help=tr("Starts the web interface. It listens on this machine only and asks for the token shown at the start.", "Menjalankan antarmuka web. Hanya bisa dibuka dari mesin ini dan meminta token yang ditampilkan saat mulai."))
 @click.option("--host", default="127.0.0.1", show_default=True, help=tr("Address to listen on", "Alamat yang didengarkan"))
-@click.option("--port", type=click.IntRange(0, 65535), default=DEFAULT_PORT, show_default=True, help=tr("Port, 0 = any free one", "Port, 0 = yang kosong"))
+@click.option("--port", type=click.IntRange(0, 65535), help=tr("Port, 0 = any free one", "Port, 0 = yang kosong") + "  [7979]")
+@click.option("--name", "names", multiple=True, metavar="NAME", help=tr("Host name it may be reached under, e.g. behind a proxy (repeatable)", "Nama host yang boleh dipakai, mis. di belakang proxy (bisa berulang)"))
 @click.option("--open/--no-open", "browse", default=True, help=tr("Open the browser", "Buka browser"))
-def serve(host: str, port: int, browse: bool) -> None:
+def serve(host: str, port: int | None, names: tuple[str, ...], browse: bool) -> None:
     try:
         from aurecon.web.server import serve as start
     except ImportError as e:
         fail(tr(f"The web interface needs {e.name}: pip install starlette uvicorn", f"Antarmuka web butuh {e.name}: pip install starlette uvicorn"))
-    from aurecon.core.config import Config
-
-    _accept(Config.load(), False, console(stderr=True))
-    start(host, port, browse)
+    try:
+        start(host, port, browse, names)
+    except OSError as e:
+        fail(tr(f"cannot listen on {host}: {e.strerror or e}", f"tidak bisa mendengarkan di {host}: {e.strerror or e}"))
 
 
 @cli.command(cls=Command, short_help=tr("Practice site full of mistakes, on this machine", "Situs latihan penuh kesalahan, di mesin ini"), help=tr("Starts 'Toko Emas', a small shop that does everything wrong, on 127.0.0.1 only. Scan it to learn AuRecon without bothering anybody.", "Menjalankan 'Toko Emas', toko kecil yang melakukan semua kesalahan, hanya di 127.0.0.1. Pindai untuk belajar AuRecon tanpa mengganggu siapa pun."))
@@ -600,7 +576,9 @@ def report(ref: str, output: tuple[str, ...], fmt: str | None, browse: bool) -> 
         path = export.write(r, Path(name).expanduser(), fmt or "")
         console().print(f"{glyphs().done} {path.resolve()}", markup=False, soft_wrap=True)
         if browse:
-            click.launch(str(path.resolve()))
+            from aurecon.ui.browse import open_url
+
+            open_url(path)
 
 
 @cli.command(cls=Command, short_help=tr("What changed between two scans", "Apa yang berubah antara dua pemindaian"), help=tr("Compares two scans. With one, it is compared with the scan before it. ", "Membandingkan dua pemindaian. Bila hanya satu, dibandingkan dengan yang sebelumnya. ") + REF)

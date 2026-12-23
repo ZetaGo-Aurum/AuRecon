@@ -10,7 +10,7 @@ import json
 import re
 from typing import Any
 
-from aurecon.core.aio import pool
+from aurecon.core.aio import Crew, pool
 from aurecon.core.i18n import T, tr
 from aurecon.core.models import Asset, Contact, Severity
 from aurecon.core.paths import package_data
@@ -119,11 +119,10 @@ async def intel(ctx: Context) -> None:
                 extra |= {"network": raw.get("name"), "abuse": info.get("abuse"), "holder": info.get("owner")}
         ctx.add("ip", ip, **extra)
 
-    tasks = []
-    async for asset in ctx.each("ip", "dns", "resolve", "alive"):
-        if ipaddress.ip_address(asset.value).is_global:
-            tasks.append(asyncio.ensure_future(one(len(tasks), asset)))
-    await asyncio.gather(*tasks)
+    async with Crew() as crew:
+        async for asset in ctx.each("ip", "dns", "resolve", "alive"):
+            if ipaddress.ip_address(asset.value).is_global:
+                crew.start(one(len(crew), asset))
     ctx.note(tr(f"{done} addresses, {edges} CDN", f"{done} alamat, {edges} CDN"))
 
 

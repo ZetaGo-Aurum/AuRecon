@@ -354,5 +354,6 @@ async def endpoints(ctx: Context) -> None:
             if real and r.header("access-control-allow-origin") == STRANGER and r.header("access-control-allow-credentials").lower() == "true":
                 reflecting.append(asset)
         if reflecting:
+            reflecting.sort(key=lambda a: a.value)
             ctx.find("cors-reflect", reflecting[0], f"Origin: {STRANGER} -> {', '.join(sorted(a.value for a in reflecting)[:8])}")
     ctx.progress(total, total, tr(f"{alive} of {total} answer", f"{alive} dari {total} menjawab"))

@@ -360,22 +360,26 @@ class Inspector:
                 for base in bases if not path.startswith(("/.well-known", "/+")) else bases[:1]:
                     table[base + path].append(rule)
         self.tally["total"] += len(table)
-        done: set[tuple[str, str]] = set()
         odd = await ctx.http.get(f"{guard}.php", limit=65536)
+        # One finding per kind of leak, however many files prove it. Answers come in any
+        # order, so the first path of the table speaks for the rest.
+        proofs: dict[tuple[str, str], list[tuple[Rule, Response]]] = defaultdict(list)
         async for r in ctx.engine.fetch(ctx.http, shuffled([*table]), body=65536, max_body=65536, retries=0, follow=1):
             self._tick()
             for rule in table.get(r.url, ()):
-                label = (rule.find, rule.vars.get("name") or rule.vars.get("kind") or r.url)
-                if not rule.proves(r) or label in done or rule.proves(odd):
-                    continue
-                done.add(label)
-                self._report(site, rule, r)
+                if rule.proves(r) and not rule.proves(odd):
+                    ctx.add("url", r.url, site, status=r.status, length=r.length, type=r.ctype, title=r.title, exposed=True)
+                    proofs[rule.find, rule.vars.get("name") or rule.vars.get("kind") or r.url].append((rule, r))
+        order = {url: i for i, url in enumerate(table)}
+        for found in proofs.values():
+            found.sort(key=lambda x: order.get(x[1].url, 0))
+            self._report(site, *found[0], [r.url for _, r in found[1:]])
 
-    def _report(self, site: Asset, rule: Rule, r: Response) -> None:
+    def _report(self, site: Asset, rule: Rule, r: Response, others: list[str]) -> None:
         ctx = self.ctx
-        page = ctx.add("url", r.url, site, status=r.status, length=r.length, type=r.ctype, title=r.title, exposed=True)
+        page = ctx.add("url", r.url, site)
         facts: dict[str, Any] = {"size": human_bytes(size_of(r)), **rule.vars}
-        evidence = r.url
+        evidence = ", ".join([r.url, *dict.fromkeys(others)][:6])
         if rule.keys:
             keys = re.findall(r"(?m)^\s*(?:export )?([A-Z][A-Z0-9_]{2,60})\s*=", r.text)
             facts["keys"] = ", ".join(list(dict.fromkeys(keys))[:12])

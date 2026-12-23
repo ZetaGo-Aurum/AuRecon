@@ -286,6 +286,7 @@ class Scan:
             self.cancel()
             await asyncio.gather(*self._tasks.values(), return_exceptions=True)
         finally:
+            await self.dns.close()
             await self.http.close()
             r.finished = time.time()
             r.status = "cancelled" if self._stopping else "done"

@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import json
 import math
 import re
 from collections import Counter
@@ -39,6 +40,12 @@ def entropy(text: str) -> float:
         return 0.0
     n = len(text)
     return -sum(c / n * math.log2(c / n) for c in Counter(text).values())
+
+
+def json_line(value: object) -> str:
+    """JSON that is one line for every reader: some also break at Unicode separators."""
+    text = json.dumps(value, ensure_ascii=False, default=str)
+    return text.replace("\u0085", "\\u0085").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
 
 
 def human_bytes(n: float) -> str:

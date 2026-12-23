@@ -10,7 +10,7 @@ import re
 from collections.abc import Awaitable, Callable, Iterable
 from urllib.parse import quote, urlsplit
 
-from aurecon.core.aio import TIMEOUTS
+from aurecon.core.aio import TIMEOUTS, Crew
 from aurecon.core.i18n import T, tr
 from aurecon.core.models import Asset, Contact, Severity
 from aurecon.core.paths import cache_dir, package_data
@@ -331,7 +331,6 @@ def service_of(cname: str) -> tuple[str, str]:
 async def resolve(ctx: Context) -> None:
     done = alive = 0
     gate = asyncio.Semaphore(100)
-    tasks = []
 
     async def gated(asset: Asset) -> None:
         nonlocal done, alive
@@ -342,13 +341,13 @@ async def resolve(ctx: Context) -> None:
             ctx.progress(done, len(ctx.result.of("subdomain")))
 
     left = ctx.limit("lookups")
-    async for asset in ctx.each("subdomain", "subs", "brute", "axfr", "history"):
-        if left == 0:
-            ctx.log("warn", tr("too many names, the rest is not checked (see --lookups)", "nama terlalu banyak, sisanya tidak dicek (lihat --lookups)"))
-        left -= 1
-        if left >= 0:
-            tasks.append(asyncio.ensure_future(gated(asset)))
-    await asyncio.gather(*tasks)
+    async with Crew() as crew:
+        async for asset in ctx.each("subdomain", "subs", "brute", "axfr", "history"):
+            if left == 0:
+                ctx.log("warn", tr(f"only the first {ctx.limit('lookups')} names are checked at this depth", f"hanya {ctx.limit('lookups')} nama pertama yang dicek pada kedalaman ini"))
+            left -= 1
+            if left >= 0:
+                crew.start(gated(asset))
     total = len(ctx.result.of("subdomain"))
     ctx.progress(total, total, tr(f"{alive} of {total} alive", f"{alive} dari {total} hidup"))
 

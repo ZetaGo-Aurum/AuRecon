@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qsl, unquote, urljoin, urlsplit
 
+from aurecon.core.aio import Crew
 from aurecon.core.http import Response
 from aurecon.core.i18n import T, tr
 from aurecon.core.models import Asset, Contact, Severity
@@ -329,15 +330,14 @@ async def js(ctx: Context) -> None:
         await asyncio.gather(*(one(u, s, True) for u, s in fresh))
 
     try:
-        tasks = []
-        async for asset in ctx.each("script", "crawl"):
-            if asset.data.get("chunk") or not asset.data.get("page"):
-                continue
-            page = str(asset.data["page"])
-            site = "/".join(page.split("/")[:3])
-            if plan(asset.value, site):
-                tasks.append(asyncio.ensure_future(one(asset.value, site)))
-        await asyncio.gather(*tasks)
+        async with Crew() as crew:
+            async for asset in ctx.each("script", "crawl"):
+                if asset.data.get("chunk") or not asset.data.get("page"):
+                    continue
+                page = str(asset.data["page"])
+                site = "/".join(page.split("/")[:3])
+                if plan(asset.value, site):
+                    crew.start(one(asset.value, site))
         inline = [(url, "/".join(url.split("/")[:3]), code) for url, code in ctx.shared.get("inline", ())]
         for i in range(0, len(inline), 200):
             for url, site in sorted(await miner.analyse(inline[i : i + 200])):

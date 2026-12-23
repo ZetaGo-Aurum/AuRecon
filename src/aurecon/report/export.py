@@ -10,6 +10,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import re
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -18,9 +19,9 @@ from typing import Any
 from aurecon import REPO, __version__
 from aurecon.core.findings import CATALOGUE, describe
 from aurecon.core.i18n import T, tr
-from aurecon.core.models import KINDS, ScanResult, Severity
+from aurecon.core.models import KINDS, Finding, ScanResult, Severity
 from aurecon.core.score import score
-from aurecon.core.text import human_time
+from aurecon.core.text import human_time, json_line
 from aurecon.report.tree import build, lines
 from aurecon.report.words import CONFIDENCE_NAMES, SEVERITY_NAMES, kind_name, plural, summary
 
@@ -51,7 +52,7 @@ def as_jsonl(r: ScanResult) -> str:
     rows = [{"type": "scan", **{k: v for k, v in raw.items() if k not in ("assets", "findings", "links", "modules", "log")}}]
     rows += [{"type": "asset", **a} for a in raw["assets"]]
     rows += [{"type": "finding", **f} for f in raw["findings"]]
-    return "".join(json.dumps(row, ensure_ascii=False, default=str) + "\n" for row in rows)
+    return "".join(json_line(row) + "\n" for row in rows)
 
 
 def _cell(value: object) -> str:
@@ -138,14 +139,15 @@ def as_sarif(r: ScanResult) -> str:
     rules: dict[str, dict[str, Any]] = {}
     results = []
     for f in r.sorted_findings():
-        title, about, fix = describe(f)
+        title, about, _ = describe(f)
         entry = CATALOGUE.get(f.id)
         if f.id not in rules:
+            general = [re.sub(r"\{\w+\}", "…", x) for x in describe(Finding(f.id, f.severity, "", ""))]
             rules[f.id] = {
                 "id": f.id,
-                "shortDescription": {"text": str(entry.title) if entry else f.id},
-                "fullDescription": {"text": about or title},
-                "help": {"text": fix or title},
+                "shortDescription": {"text": general[0]},
+                "fullDescription": {"text": general[1] or general[0]},
+                "help": {"text": general[2] or general[0]},
                 "properties": {"security-severity": RISK[entry.severity if entry else f.severity], "tags": ["security", *([f"external/cwe/cwe-{entry.cwe:03d}"] if entry and entry.cwe else [])]},
             }
             if entry and entry.ref:
