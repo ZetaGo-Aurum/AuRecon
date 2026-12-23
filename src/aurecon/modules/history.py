@@ -9,6 +9,7 @@ import re
 from collections import Counter
 from urllib.parse import parse_qsl, unquote, urlsplit
 
+from aurecon.core.aio import TIMEOUTS
 from aurecon.core.i18n import T, tr
 from aurecon.core.models import Contact
 from aurecon.core.registry import module
@@ -95,7 +96,7 @@ async def history(ctx: Context) -> None:
         try:
             # Other modules wait for the names in here, so slow archives get a deadline.
             urls = await asyncio.wait_for(jobs[name](ctx, limit), ctx.limit("patience"))
-        except (RuntimeError, ValueError, KeyError, TypeError, AttributeError, TimeoutError) as e:
+        except (RuntimeError, ValueError, KeyError, TypeError, AttributeError, *TIMEOUTS) as e:
             ctx.log("warn", f"{name}: {str(e) or tr('no answer in time', 'tidak menjawab tepat waktu')}")
             urls = []
         else:

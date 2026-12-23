@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 from aurecon.core import paths
+from aurecon.core.aio import TIMEOUTS
 from aurecon.core.i18n import T, tr
 from aurecon.core.models import Asset
 from aurecon.core.registry import module
@@ -69,7 +70,7 @@ async def shots(ctx: Context) -> None:
             process = await asyncio.create_subprocess_exec(*argv, site.value, stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
             try:
                 await asyncio.wait_for(process.wait(), 40)
-            except TimeoutError:
+            except TIMEOUTS:
                 process.kill()
                 await process.wait()
             finally:

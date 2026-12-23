@@ -90,7 +90,7 @@ async def tls(ctx: Context) -> None:
 
     async def one(asset: Asset, host: str, port: int, name: str) -> None:
         async with gate:
-            names.update(await inspect(ctx, asset, host, port, name, ctx.profile.contact == Contact.ACTIVE))
+            names.update(await inspect(ctx, asset, host, port, name, ctx.contact == Contact.ACTIVE))
             ctx.progress(len(seen), note=tr(f"{len(ctx.result.of('cert'))} certificates", f"{len(ctx.result.of('cert'))} sertifikat"))
 
     tasks = []

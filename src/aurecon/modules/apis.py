@@ -348,7 +348,9 @@ async def endpoints(ctx: Context) -> None:
                 continue
             real = not missing.is_missing(r)
             alive += real
-            ctx.add("endpoint", asset.value, status=r.status, type=r.ctype, length=r.length if real else None, dead=None if real else True)
+            # Item 1 may not exist although the route does, and documentation outranks one 404.
+            certain = "{}" not in asset.value and asset.data.get("via") not in ("openapi", "wp-json", "odata", "oidc")
+            ctx.add("endpoint", asset.value, status=r.status, type=r.ctype, length=r.length if real else None, dead=True if not real and certain else None)
             if real and r.header("access-control-allow-origin") == STRANGER and r.header("access-control-allow-credentials").lower() == "true":
                 reflecting.append(asset)
         if reflecting:

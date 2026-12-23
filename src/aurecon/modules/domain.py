@@ -17,6 +17,7 @@ import dns.xfr
 import dns.zone
 
 from aurecon.core import der
+from aurecon.core.aio import TIMEOUTS
 from aurecon.core.i18n import T, tr
 from aurecon.core.models import Asset, Contact, Severity
 from aurecon.core.registry import module
@@ -324,7 +325,7 @@ async def whois(server: str, question: str) -> str:
             data += chunk
         writer.close()
         return data.decode("utf-8", "replace")
-    except (OSError, TimeoutError, UnicodeError):
+    except (OSError, *TIMEOUTS, UnicodeError):
         return ""
 
 

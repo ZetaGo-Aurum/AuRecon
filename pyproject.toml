@@ -70,6 +70,7 @@ ignore = [
     "SIM102",  # a nested if can read better than one long condition
     "SIM105",  # contextlib.suppress is not always clearer than try/except/pass
     "SIM108",  # an explicit if/else can be clearer than a ternary
+    "ASYNC240",  # one stat() or mkdir() does not hold up the event loop
     "B008",    # Depends()-style defaults are used on purpose
     "RUF001", "RUF002", "RUF003",  # Indonesian text uses non-ASCII punctuation
     "RUF012",  # plain class attributes do not all need ClassVar

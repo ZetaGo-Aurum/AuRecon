@@ -1,0 +1,100 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-AuRecon-Gold-1.0 */
+
+Screen { background: $background; color: $foreground; }
+Screen, Tree, DataTable, VerticalScroll, RichLog, OptionList, Markdown {
+    scrollbar-size: 0 1; scrollbar-color: $secondary; scrollbar-color-hover: $primary; scrollbar-color-active: $primary;
+    scrollbar-background: $background; scrollbar-background-hover: $surface; scrollbar-background-active: $surface;
+}
+Tree:focus, DataTable:focus, RichLog:focus, OptionList:focus { background-tint: $foreground 0%; }
+
+Footer { background: $surface; }
+Footer .footer-key--key { color: $accent; background: $surface; }
+Footer .footer-key--description { color: $text-muted; background: $surface; }
+
+Input { border: round $secondary; background: $surface; }
+Input:focus { border: round $accent; }
+Button { border: none; height: 1; min-width: 8; padding: 0 2; margin: 0 1 0 0; background: $panel; color: $foreground; }
+Button:hover { background: $secondary; }
+Button:focus { background: $primary; color: $background; text-style: bold; }
+Button.-main { background: $primary; color: $background; text-style: bold; }
+Button.-main:focus { background: $accent; }
+DataTable { background: $background; }
+DataTable > .datatable--header { background: $background; color: $primary; text-style: bold; }
+DataTable > .datatable--cursor { background: $panel; color: $foreground; text-style: none; }
+DataTable:focus > .datatable--cursor { background: $panel; color: $foreground; text-style: bold; }
+DataTable > .datatable--hover { background: $surface; }
+
+/* Home */
+#home { padding: 1 2; }
+#tile { height: 5; margin-bottom: 1; }
+#target { width: 1fr; max-width: 84; }
+#hint { height: auto; min-height: 1; padding: 0 1; color: $text-muted; }
+#hint.-wrong { color: $text-warning; }
+#depth { layout: horizontal; border: none; background: $background; height: auto; margin-top: 1; padding: 0; }
+#depth:focus { border: none; }
+#depth RadioButton { width: auto; margin-right: 2; background: $background; border: none; padding: 0; }
+#depth RadioButton.-selected { background: $background; }
+#depth RadioButton > .toggle--button { color: $secondary; background: $background; }
+#depth RadioButton.-on > .toggle--button { color: $accent; background: $background; }
+#depth RadioButton > .toggle--label { color: $text-muted; background: $background; text-style: none; }
+#depth RadioButton.-on > .toggle--label { color: $accent; text-style: bold; }
+#depth:focus RadioButton.-selected > .toggle--label { background: $panel; }
+#about { color: $text-muted; height: auto; padding: 0 1; margin-bottom: 1; }
+#actions { height: auto; margin-bottom: 1; }
+#recent-title { color: $primary; text-style: bold; }
+#recent { height: 1fr; min-height: 5; }
+.-narrow #home { padding: 0 1; }
+.-narrow #tile { height: 1; margin-bottom: 0; }
+.-narrow #depth { layout: vertical; margin-top: 0; }
+.-narrow #actions { layout: grid; grid-size: 2; grid-gutter: 0 1; grid-rows: 1; }
+.-narrow #actions Button { width: 100%; margin: 0; }
+
+/* Scan */
+#head { height: auto; padding: 0 1; background: $surface; }
+#body { height: 1fr; }
+#side { width: 34; border-right: solid $panel; }
+.-narrow #side { display: none; }
+#modules-side, #modules-tab { height: 1fr; scrollbar-size-vertical: 1; }
+TabbedContent { height: 1fr; }
+TabPane { padding: 0; }
+Tabs { background: $background; }
+Tab { color: $text-muted; padding: 0 2; }
+Tab.-active { color: $accent; text-style: bold; }
+Underline > .underline--bar { color: $primary; background: $panel; }
+.-narrow Tab { padding: 0 1; }
+#tree { background: $background; padding: 0 1; }
+Tree > .tree--guides { color: $secondary; }
+Tree > .tree--guides-selected { color: $primary; }
+Tree > .tree--cursor { background: $panel; color: $foreground; text-style: none; }
+Tree:focus > .tree--cursor { background: $panel; color: $foreground; text-style: bold; }
+Tree > .tree--highlight-line { background: $surface; }
+#findings, #assets { height: 1fr; }
+#filter-row { height: 3; }
+#kinds { width: 34; }
+#filter { width: 1fr; }
+.-narrow #filter-row { height: 6; layout: vertical; }
+.-narrow #kinds { width: 100%; }
+Select > SelectCurrent { border: round $secondary; background: $surface; }
+Select:focus > SelectCurrent { border: round $accent; }
+#detail { height: auto; max-height: 40%; min-height: 3; border-top: solid $secondary; padding: 0 1; }
+.-narrow #detail { max-height: 30%; }
+#log { padding: 0 1; background: $background; }
+
+/* Dialogs */
+ModalScreen { align: center middle; background: $background 70%; }
+.dialog { width: 72; max-width: 96%; height: auto; max-height: 90%; border: round $primary; background: $surface; padding: 1 2; }
+.dialog .title { color: $accent; text-style: bold; margin-bottom: 1; }
+.dialog .row { height: auto; margin-top: 1; align-horizontal: right; }
+.dialog VerticalScroll { height: auto; max-height: 20; }
+.dialog OptionList { height: auto; max-height: 10; border: none; background: $surface; }
+
+/* Settings and guide */
+#settings { padding: 0 2; }
+#settings .section { color: $accent; text-style: bold; margin-top: 1; }
+#settings .about { color: $text-muted; }
+#settings Input, #settings Select { width: 60; max-width: 100%; }
+#guide-body { height: 1fr; }
+#topics { width: 34; border: none; border-right: solid $panel; background: $background; }
+.-narrow #topics { width: 100%; height: 8; border-right: none; border-bottom: solid $panel; }
+.-narrow #guide-body { layout: vertical; }
+#page { padding: 0 2; }

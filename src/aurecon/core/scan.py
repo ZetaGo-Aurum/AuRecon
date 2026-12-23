@@ -38,6 +38,7 @@ class Context:
         self.result = scan.result
         self.cfg = scan.cfg
         self.profile = scan.profile
+        self.contact = scan.contact  # what the user allowed, which can be less than the profile's
         self.options = scan.options
         self.scope = scan.scope
         self.http = scan.http
@@ -150,7 +151,8 @@ class Context:
     # ---- progress ----------------------------------------------------------
 
     def progress(self, done: int, total: int = 0, note: str = "") -> None:
-        self.state.done, self.state.total = done, total or self.state.total
+        total = total or self.state.total
+        self.state.done, self.state.total = done, max(total, done) if total else 0  # the goal can move while working
         if note:
             self.state.note = note
         self.scan.emit({"type": "module", "module": self.state})

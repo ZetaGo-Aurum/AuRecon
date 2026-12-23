@@ -83,6 +83,7 @@ class Config:
         self.values: dict[str, Any] = dict(values or {})
         self.path = path or paths.config_dir() / "config.toml"
         self.problems: list[str] = []
+        self.overrides: dict[str, Any] = {}  # for this run only, stronger than the environment
 
     @classmethod
     def load(cls, path: Path | None = None) -> Config:
@@ -105,7 +106,12 @@ class Config:
                     cfg.problems.append(f"{cfg.path}: {e}")
         return cfg
 
+    def override(self, name: str, value: Any) -> None:
+        self.overrides[name] = _coerce(name, value)
+
     def get(self, name: str) -> Any:
+        if name in self.overrides:
+            return self.overrides[name]
         env = os.environ.get("AURECON_" + name.upper().replace(".", "_"))
         if env is not None:
             try:

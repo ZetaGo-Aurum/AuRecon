@@ -38,6 +38,8 @@ def subject(target: str) -> str:
 
 
 def is_authorised(target: str) -> bool:
+    if target == "local":
+        return False  # today's network is not yesterday's: ask every time
     if is_private_target(target):
         return True
     wanted = subject(target)
@@ -55,6 +57,7 @@ def is_authorised(target: str) -> bool:
 
 
 def record(target: str, how: str) -> None:
+    """Notes that the user said they may test this target."""
     path = _file()
     paths.ensure(path.parent)
     entry = {"target": subject(target), "confirmed": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "how": how}

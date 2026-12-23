@@ -63,7 +63,7 @@ async def lan(ctx: Context) -> None:
         if e["t"] == "neigh" and e.get("mac"):
             live.setdefault(e["ip"], {})["mac"] = e["mac"]
 
-    if ctx.profile.contact >= Contact.ACTIVE:
+    if ctx.contact >= Contact.ACTIVE:
         ips = [str(ip) for net in nets for ip in net.hosts()][:2048]
         for ip in ips:
             ctx.scope.allow_address(ip)
@@ -96,7 +96,7 @@ async def lan(ctx: Context) -> None:
         ctx.add("ip", ip, ctx.root, source="lan", mac=mac, vendor=vendor(mac), ptr=facts.get("ptr"), rtt=facts.get("rtt"), role="gateway" if ip in gateway_ips else None)
 
     # From the standard level up, look at what the live hosts are running.
-    if ctx.profile.contact >= Contact.ACTIVE and ctx.profile.level >= 2 and live:
+    if ctx.contact >= Contact.ACTIVE and ctx.profile.level >= 2 and live:
         targets = [(ip, str(facts.get("ptr") or "")) for ip, facts in live.items()]
         chosen = port_list(ctx) if ctx.options.get("ports") else (HOME_PORTS if ctx.profile.level < 3 else ",".join(map(str, known_ports())))
         await scan_ports(ctx, targets, chosen, timeout=1200)

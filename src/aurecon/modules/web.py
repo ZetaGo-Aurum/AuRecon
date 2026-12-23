@@ -322,7 +322,7 @@ async def headers(ctx: Context) -> None:
                 ctx.find("cors-reflect", site, f"Origin: {origin_url} -> Access-Control-Allow-Origin: {origin_url}")
         if nothing.header("access-control-allow-credentials").lower() == "true" and nothing.header("access-control-allow-origin") == "null":
             ctx.find("cors-null", site, "Access-Control-Allow-Origin: null")
-        if ctx.profile.contact == Contact.ACTIVE:
+        if ctx.contact == Contact.ACTIVE:
             trace = await ctx.http.request(f"{site.value}/", "TRACE", headers={"x-aurecon": "trace"}, limit=65536, follow=0)
             if trace.status == 200 and "x-aurecon: trace" in trace.text.lower():
                 ctx.find("trace-enabled", site, "TRACE / -> 200")

@@ -9,6 +9,8 @@ from typing import TypeVar
 
 A = TypeVar("A")
 B = TypeVar("B")
+# Two different classes before Python 3.11.
+TIMEOUTS = (TimeoutError, asyncio.TimeoutError)
 
 
 async def pool(work: Callable[[A], Awaitable[B]], items: Iterable[A], limit: int) -> AsyncIterator[B]:

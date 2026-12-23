@@ -259,7 +259,7 @@ class Miner:
         tail = re.findall(r"//[#@]\s*sourceMappingURL=([^\s'\"*]+)", r.text[-4000:])
         ref = tail[-1] if tail else r.header("sourcemap")
         if not ref:
-            if ctx.profile.contact < Contact.ACTIVE:
+            if ctx.contact < Contact.ACTIVE:
                 return []
             ref = urlsplit(r.final).path.rsplit("/", 1)[-1] + ".map"
         if ref.startswith("data:"):

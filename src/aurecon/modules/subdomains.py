@@ -10,6 +10,7 @@ import re
 from collections.abc import Awaitable, Callable, Iterable
 from urllib.parse import quote, urlsplit
 
+from aurecon.core.aio import TIMEOUTS
 from aurecon.core.i18n import T, tr
 from aurecon.core.models import Asset, Contact, Severity
 from aurecon.core.paths import cache_dir, package_data
@@ -193,7 +194,7 @@ async def passive(ctx: Context) -> None:
             found = list(await asyncio.wait_for(work(ctx, ctx.target), ctx.limit("patience")))
             fresh = add_names(ctx, found, name)
             ctx.log("info", tr(f"{name}: {len(found)} names, {fresh} new", f"{name}: {len(found)} nama, {fresh} baru"))
-        except (SourceError, TimeoutError, KeyError, TypeError, AttributeError, ValueError) as e:
+        except (SourceError, *TIMEOUTS, KeyError, TypeError, AttributeError, ValueError) as e:
             ctx.log("warn", f"{name}: {str(e) or tr('no answer in time', 'tidak menjawab tepat waktu')}")
         done += 1
         ctx.progress(done, len(chosen), name)

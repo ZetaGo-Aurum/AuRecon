@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from aurecon import USER_AGENT
-from aurecon.core.aio import pool
+from aurecon.core.aio import TIMEOUTS, pool
 from aurecon.core.http import Http, lenient_tls, title_of
 from aurecon.core.text import clean
 
@@ -97,7 +97,7 @@ def _classify(data: bytes) -> Event:
 
 async def _read(reader: asyncio.StreamReader, wait: float, limit: int = 16384) -> bytes:
     data = b""
-    with contextlib.suppress(TimeoutError, OSError):
+    with contextlib.suppress(*TIMEOUTS, OSError):
         while len(data) < limit:
             chunk = await asyncio.wait_for(reader.read(limit - len(data)), wait)
             if not chunk:
@@ -113,7 +113,7 @@ async def _identify(ip: str, name: str, port: int, wait: float) -> Event:
         try:
             tls = {"ssl": lenient_tls(), "server_hostname": name or ip} if secure else {}
             reader, writer = await asyncio.wait_for(asyncio.open_connection(ip, port, **tls), wait)
-        except (OSError, ValueError, TimeoutError, EOFError):
+        except (OSError, ValueError, *TIMEOUTS, EOFError):
             continue
         try:
             data = await _read(reader, min(wait, 0.9)) if port in GREETERS else b""
@@ -146,7 +146,7 @@ async def _scan(options: dict[str, Any], lines: Lines) -> AsyncIterator[Event]:
         before = time.monotonic()
         try:
             _, writer = await asyncio.wait_for(asyncio.open_connection(ip, port), wait)
-        except (OSError, TimeoutError):
+        except (OSError, *TIMEOUTS):
             return None
         rtt = round((time.monotonic() - before) * 1000, 2)
         writer.close()
@@ -207,7 +207,7 @@ async def output(*argv: str, timeout: float = 10) -> str:
     try:
         out, _ = await asyncio.wait_for(process.communicate(), timeout)
         return out.decode("utf-8", "replace")
-    except TimeoutError:
+    except TIMEOUTS:
         process.kill()
         await process.wait()
         return ""

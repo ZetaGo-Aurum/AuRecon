@@ -24,7 +24,7 @@ from urllib.parse import urljoin, urlsplit
 import httpx
 
 from aurecon import USER_AGENT
-from aurecon.core.aio import Pace
+from aurecon.core.aio import TIMEOUTS, Pace
 from aurecon.core.proxy import Proxies, ProxyTransport
 from aurecon.core.targets import is_ip
 
@@ -258,7 +258,7 @@ class Http:
                                     out.truncated = size > limit
                                     break
                     out.body = b"".join(parts)
-        except TimeoutError:
+        except TIMEOUTS:
             out.error = "" if out.status else "timeout"
             out.truncated = True
         except (httpx.HTTPError, httpx.InvalidURL, ssl.SSLError, OSError, UnicodeError) as e:
@@ -336,7 +336,7 @@ class Http:
                             out.truncated = True
                             break
                     out.body = b"".join(parts)
-            except TimeoutError:
+            except TIMEOUTS:
                 out.error = "timeout"
             except (httpx.HTTPError, httpx.InvalidURL, ssl.SSLError, OSError) as e:
                 out.error = _error_code(e)
