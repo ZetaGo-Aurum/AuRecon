@@ -179,9 +179,15 @@ def slow() -> Iterator[str]:
 @pytest.mark.skipif(os.name == "nt", reason="needs POSIX signals")
 def test_ctrl_c_keeps_what_was_found(sh: Shell, slow: str) -> None:
     p = subprocess.Popen([sys.executable, "-m", "aurecon", slow, "-p", "quick"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=sh.env, cwd=sh.home)
-    time.sleep(2.5)
+    assert p.stdout
+    out = ""
+    while "probe" not in out:  # the site is known, the crawler has just begun
+        line = p.stdout.readline()
+        assert line, p.communicate()
+        out += line
     p.send_signal(signal.SIGINT)
-    out, err = p.communicate(timeout=20)
+    rest, err = p.communicate(timeout=20)
+    out += rest
     assert p.returncode == 130 and "Traceback" not in err and "never retrieved" not in err, err
     rows = json.loads(sh("scans", "--json"))
     assert rows[0]["status"] == "cancelled" and rows[0]["counts"].get("site") == 1 and rows[0]["id"] in out

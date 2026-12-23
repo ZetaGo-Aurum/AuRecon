@@ -1,0 +1,52 @@
+# Izin dan privasi
+
+## Yang boleh dipindai
+
+Sistem milik Anda sendiri, dan sistem yang pemiliknya mengizinkan, sebaiknya tertulis: apa,
+kapan, dan sekeras apa. Memindai tanpa izin adalah tindak pidana di banyak negara; di
+Indonesia lihat UU ITE Pasal 30. Program bug bounty yang terbuka juga merupakan izin,
+selama aturannya diikuti.
+
+AuRecon membantu Anda tetap di dalam batas:
+
+- `passive` dan `quick` tidak melakukan apa pun di luar yang dilakukan pengunjung biasa
+  atau permintaan DNS.
+- Selebihnya selalu bertanya dulu, lalu mencatat jawaban Anda beserta tanggalnya di
+  `permissions.jsonl`, di sebelah riwayat.
+- Ia menyebut namanya di tiap permintaan (`AuRecon/1.0.0`), mematuhi robots.txt saat
+  crawling, dan melambat ketika situs kewalahan.
+- Ia melihat dan melaporkan. Ia tidak membobol: tidak menebak kata sandi, tidak menjalankan
+  exploit, tidak mengganggu WiFi, tidak mengakali perlindungan.
+
+Bila menemukan sesuatu di sistem orang lain, beri tahu pemiliknya, dan hanya pemiliknya.
+Banyak situs mencantumkan alamat yang tepat di `/.well-known/security.txt`; AuRecon
+menampilkannya.
+
+## Yang keluar dari mesin Anda
+
+Target Anda memang harus dicari di suatu tempat. Layanan berikut mengetahui yang Anda
+tanyakan:
+
+| Anda memindai | Yang diketahui layanan |
+|---|---|
+| situs | namanya: certspotter, crt.sh, hackertarget, rapiddns, anubisdb, subdomain.center, urlscan, web.archive.org, commoncrawl, rdap.org |
+| | alamat IP-nya: Shodan InternetDB, ipwho.is, rdap.org, Team Cymru (DNS) |
+| | nama dan versi pustaka skrip, tanpa nama situsnya: osv.dev |
+| alamat email | alamatnya: Gravatar dan Have I Been Pwned atau XposedOrNot (sebagai pertanyaan tentangnya), keys.openpgp.org |
+| nama pengguna | namanya: 90 situs yang diperiksa |
+| nomor telepon | tidak ada, kecuali Anda memasang key Numverify |
+| berkas, WiFi, jaringan Anda | tidak ada |
+
+Layanan yang key-nya Anda pasang ikut ditanya. `--skip` melewati modul yang tidak
+diinginkan, misalnya `--skip subs,history,intel`. AuRecon sendiri tidak mengumpulkan apa
+pun: tidak ada statistik, akun, atau pemeriksaan pembaruan.
+
+## Yang tetap di mesin Anda
+
+Pemindaian, pengaturan, dan catatan izin, yang hanya bisa dibaca oleh Anda. Lihat dengan
+`aurecon config path` dan `aurecon scans`; hapus dengan `aurecon scans --delete ID`. Kata
+sandi dan kunci yang ditemukan disamarkan di hasil, kecuali Anda mematikannya dengan
+`aurecon config set mask_secrets false`.
+
+Data pribadi di dalam laporan, seperti nama dan alamat, tetaplah data pribadi. Simpan yang
+perlu, bagikan hanya kepada yang memerlukannya, dan hapus sisanya.

@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from aurecon.core import legal
@@ -10,6 +12,11 @@ from aurecon.core.models import Contact
 from aurecon.core.plan import Plan, read_options
 from aurecon.core.profiles import PROFILES
 from aurecon.core.targets import TargetError
+
+
+@pytest.fixture(autouse=True)
+def nobody_said_yes_before(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AURECON_HOME", str(tmp_path))
 
 
 def contacts(plan: Plan) -> set[Contact]:

@@ -156,6 +156,16 @@ async def merklemap(ctx: Context, domain: str) -> Iterable[str]:
     return [str(x.get("hostname") or x.get("domain") or "") for x in data.get("results", ())] if isinstance(data, dict) else ()
 
 
+@source("github", key=True)
+async def github(ctx: Context, domain: str) -> Iterable[str]:
+    """Names that public source code mentions."""
+    headers = {"Authorization": f"Bearer {ctx.key('github')}", "Accept": "application/vnd.github.text-match+json"}
+    data = await _json(ctx, f"https://api.github.com/search/code?q=%22{domain}%22&per_page=100", headers=headers)
+    rows = data.get("items", ()) if isinstance(data, dict) else ()
+    text = "\n".join(str(match.get("fragment", "")) for row in rows for match in row.get("text_matches", ()))
+    return set(re.findall(rf"[\w.-]+\.{re.escape(domain)}", text, re.IGNORECASE))
+
+
 # ---- modules ---------------------------------------------------------------------
 
 

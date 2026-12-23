@@ -1,0 +1,17 @@
+[package]
+name = "aurecon"
+version = "1.0.0"
+edition = "2021"
+description = "aurecon.exe: starts the Python next to it"
+license = "GPL-3.0-or-later OR LicenseRef-AuRecon-Gold-1.0"
+publish = false
+
+[[bin]]
+name = "aurecon"
+path = "launcher.rs"
+
+[profile.release]
+opt-level = "s"
+lto = true
+panic = "abort"
+strip = true

@@ -12,8 +12,8 @@
 #include <netinet/in.h>
 #include <poll.h>
 #include <stdlib.h>
-#include <sys/random.h>
 #include <sys/socket.h>
+#include <sys/syscall.h>
 #include <unistd.h>
 
 #define AU_TCP_FIN 0x01
@@ -72,7 +72,8 @@ int au_syn_open(au_syn **out) {
   }
   s->fd = fd;
   uint16_t r = 0;
-  if (getrandom(s->key, sizeof s->key, 0) != (ssize_t)sizeof s->key || getrandom(&r, sizeof r, 0) != (ssize_t)sizeof r) {
+  /* The kernel has getrandom() long before Android's C library does. */
+  if (syscall(SYS_getrandom, s->key, sizeof s->key, 0) != (long)sizeof s->key || syscall(SYS_getrandom, &r, sizeof r, 0) != (long)sizeof r) {
     s->key[0] = (uint64_t)au_now_us();
     s->key[1] = (uint64_t)getpid() * 0x9e3779b97f4a7c15ULL;
     r = (uint16_t)s->key[0];

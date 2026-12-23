@@ -4,7 +4,7 @@
 
 suffixes.z  Public Suffix List, publicsuffix.org (MPL-2.0)
 oui.z       IEEE MA-L/MA-M/MA-S registries, prefix -> vendor (public registry)
-disposable.z  throwaway mail domains, disposable-email-domains on PyPI (MIT; the list itself is CC0)
+disposable.z  throwaway mail domains, disposable-email-domains on PyPI (MIT)
 """
 
 from __future__ import annotations

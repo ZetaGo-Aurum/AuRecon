@@ -741,6 +741,7 @@ def modules(kind: str | None) -> None:
     screen = console()
     screen.print(table)
     screen.print(tr("silent: the target does not notice; light: like a normal visitor; active: needs permission", "senyap: target tidak menyadari; ringan: seperti pengunjung biasa; aktif: butuh izin"), style="dim", markup=False)
+    screen.print(tr("your own", "buatan sendiri") + f": {paths.data_dir() / 'plugins'}", style="dim", markup=False, soft_wrap=True)
     for problem in PROBLEMS:
         screen.print(f"! {problem}", style="bad", markup=False)
 

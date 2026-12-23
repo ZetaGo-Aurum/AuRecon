@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urljoin, urlsplit
 
+import anyio
 import httpx
 
 from aurecon import USER_AGENT
@@ -250,13 +251,14 @@ class Http:
                         out.ip = str(peer[0])
                     parts, size = [], 0
                     if method != "HEAD":
-                        async with asyncio.timeout(timeout * 2):
+                        with anyio.move_on_after(timeout * 2) as patience:  # what came until then still counts
                             async for chunk in r.aiter_bytes():
                                 parts.append(chunk[: limit - size])
                                 size += len(chunk)
                                 if size >= limit:
                                     out.truncated = size > limit
                                     break
+                        out.truncated |= patience.cancelled_caught
                     out.body = b"".join(parts)
         except TIMEOUTS:
             out.error = "" if out.status else "timeout"
@@ -323,19 +325,18 @@ class Http:
                 await asyncio.sleep(1.5 * attempt)
             out = Response(url=url, final=url)
             try:
-                async with asyncio.timeout(timeout * 3), self._api.stream(
-                    method, url, params=params, headers=headers, json=data, content=content, timeout=timeout
-                ) as r:
-                    out.status, out.final = r.status_code, str(r.url)
-                    out.headers = list(r.headers.multi_items())
-                    parts, size = [], 0
-                    async for chunk in r.aiter_bytes():
-                        parts.append(chunk)
-                        size += len(chunk)
-                        if size > limit:
-                            out.truncated = True
-                            break
-                    out.body = b"".join(parts)
+                with anyio.fail_after(timeout * 3):
+                    async with self._api.stream(method, url, params=params, headers=headers, json=data, content=content, timeout=timeout) as r:
+                        out.status, out.final = r.status_code, str(r.url)
+                        out.headers = list(r.headers.multi_items())
+                        parts, size = [], 0
+                        async for chunk in r.aiter_bytes():
+                            parts.append(chunk)
+                            size += len(chunk)
+                            if size > limit:
+                                out.truncated = True
+                                break
+                        out.body = b"".join(parts)
             except TIMEOUTS:
                 out.error = "timeout"
             except (httpx.HTTPError, httpx.InvalidURL, ssl.SSLError, OSError) as e:

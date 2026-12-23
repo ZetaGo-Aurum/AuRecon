@@ -1,5 +1,6 @@
 # Rust engine
 /engine/target/
+*.o
 **/*.rs.bk
 
 # Python
@@ -35,3 +36,5 @@ Thumbs.db
 *.deb
 *.rpm
 *.pkg.tar.*
+/packaging/windows/target/
+/build/

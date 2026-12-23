@@ -1,0 +1,130 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-AuRecon-Gold-1.0 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuRecon @VERSION@</title>
+<meta name="description" content="Deep reconnaissance for web, network, WiFi, phone and people. Install it with apt, pkg, pacman, dnf, brew, scoop or one command.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+:root {
+  color-scheme: dark;
+  --ground: #0b0a07; --surface: #15120b; --raised: #1f1a0f; --ink: #f1ead6; --muted: #a89c7d; --metal: #d4af37; --bright: #ffd700; --line: #4a3c17;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Noto Serif", Georgia, serif;
+  --mono: ui-monospace, "Cascadia Code", Menlo, Consolas, "Noto Sans Mono", "Liberation Mono", monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif; }
+main { max-width: 820px; margin: 0 auto; padding: 2.2rem 1rem 4rem; }
+header { display: flex; gap: 1.2rem; align-items: center; }
+header img { width: 84px; height: 84px; }
+h1 { font: 600 clamp(2rem, 7vw, 2.9rem)/1.1 var(--serif); margin: 0; }
+h1 small { font: 1rem var(--mono); color: var(--muted); margin-left: .5rem; }
+header p { margin: .3rem 0 0; color: var(--muted); }
+h2 { font: 600 1.3rem var(--serif); color: var(--metal); margin: 2.2rem 0 .8rem; }
+a { color: var(--bright); text-underline-offset: 3px; }
+code { font: .92em var(--mono); }
+.box { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 9px; }
+.box pre { margin: 0; padding: .85rem 5.4rem .85rem 1rem; font: .9rem/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.box + p { margin-top: .5rem; }
+button { font: inherit; color: var(--ink); background: var(--raised); border: 1px solid var(--line); border-radius: 7px; padding: .3rem .8rem; cursor: pointer; }
+button:hover { border-color: var(--metal); }
+.box button { position: absolute; top: .55rem; right: .55rem; font-size: .85rem; }
+:focus-visible { outline: 2px solid var(--bright); outline-offset: 2px; }
+details { border-bottom: 1px solid var(--line); padding: .7rem 0; }
+summary { cursor: pointer; font-weight: 600; }
+summary::marker { color: var(--metal); }
+details > *:not(summary) { margin: .7rem 0; }
+.muted { color: var(--muted); font-size: .93rem; }
+#language { float: right; }
+html[lang=en] [lang=id], html[lang=id] [lang=en] { display: none; }
+[hidden] { display: none; }
+</style>
+</head>
+<body>
+<main>
+<button id="language" hidden>Bahasa Indonesia</button>
+<header>
+  <img src="icon.svg" alt="" width="84" height="84">
+  <div>
+    <h1>AuRecon<small>@VERSION@</small></h1>
+    <p><span lang="en">Reconnaissance down to the roots: web, network, WiFi, phone and people.</span><span lang="id">Pengintaian sampai ke akar: web, jaringan, WiFi, nomor telepon, dan orang.</span></p>
+  </div>
+</header>
+
+<h2><span lang="en">One command for every system</span><span lang="id">Satu perintah untuk semua sistem</span></h2>
+<p class="muted"><span lang="en">Linux, macOS and Android (Termux):</span><span lang="id">Linux, macOS, dan Android (Termux):</span></p>
+<div class="box"><pre>curl -fsSL @SITE@/install.sh | sh</pre></div>
+<p class="muted"><span lang="en">Windows, in PowerShell:</span><span lang="id">Windows, di PowerShell:</span></p>
+<div class="box"><pre>irm @SITE@/install.ps1 | iex</pre></div>
+<p class="muted"><span lang="en">Read them first if you like: <a href="install.sh">install.sh</a>, <a href="install.ps1">install.ps1</a>. Then type <code>aurecon</code>.</span><span lang="id">Silakan dibaca dulu: <a href="install.sh">install.sh</a>, <a href="install.ps1">install.ps1</a>. Setelah itu ketik <code>aurecon</code>.</span></p>
+
+<h2><span lang="en">Step by step</span><span lang="id">Langkah demi langkah</span></h2>
+
+<details id="debian"><summary>Debian, Ubuntu, Kali, Mint, Raspberry Pi OS</summary>
+<div class="box"><pre>@APT@</pre></div>
+<p class="muted"><span lang="en">Needs Python 3.10: Debian 12, Ubuntu 22.04, Kali or newer.</span><span lang="id">Butuh Python 3.10: Debian 12, Ubuntu 22.04, Kali, atau yang lebih baru.</span></p>
+</details>
+
+<details id="termux"><summary>Android (Termux)</summary>
+<div class="box"><pre>@PKG@</pre></div>
+<p class="muted"><span lang="en">Take Termux from F-Droid or GitHub. For WiFi also <code>pkg install termux-api</code> and the Termux:API app.</span><span lang="id">Ambil Termux dari F-Droid atau GitHub. Untuk WiFi tambahkan <code>pkg install termux-api</code> dan aplikasi Termux:API.</span></p>
+</details>
+
+<details id="arch"><summary>Arch, Manjaro, EndeavourOS</summary>
+<div class="box"><pre>@PACMAN@</pre></div>
+</details>
+
+<details id="fedora"><summary>Fedora, openSUSE</summary>
+<div class="box"><pre>sudo curl -fsSLo /etc/yum.repos.d/aurecon.repo @SITE@/rpm/aurecon.repo
+sudo dnf install aurecon</pre></div>
+<p class="muted"><span lang="en">openSUSE:</span><span lang="id">openSUSE:</span> <code>sudo zypper addrepo @SITE@/rpm/aurecon.repo &amp;&amp; sudo zypper install aurecon</code></p>
+</details>
+
+<details id="macos"><summary>macOS</summary>
+<div class="box"><pre>brew tap zetago-aurum/aurecon @HOME@
+brew install aurecon</pre></div>
+</details>
+
+<details id="windows"><summary>Windows</summary>
+<div class="box"><pre>scoop install @SITE@/aurecon.json</pre></div>
+<p class="muted"><span lang="en">Or unpack the zip from the <a href="@HOME@/releases/latest">newest release</a> and start <code>aurecon.exe</code>; Python is inside.</span><span lang="id">Atau buka zip dari <a href="@HOME@/releases/latest">rilis terbaru</a> dan jalankan <code>aurecon.exe</code>; Python sudah ada di dalamnya.</span></p>
+</details>
+
+<details id="other"><summary><span lang="en">Python, Docker and everything else</span><span lang="id">Python, Docker, dan lainnya</span></summary>
+<div class="box"><pre>pipx install git+@HOME@</pre></div>
+<div class="box"><pre>docker run -it --rm ghcr.io/zetago-aurum/aurecon</pre></div>
+<p class="muted"><span lang="en">The <a href="@HOME@/releases/latest">newest release</a> has folders for every Unix that need nothing but Python.</span><span lang="id"><a href="@HOME@/releases/latest">Rilis terbaru</a> punya folder siap pakai untuk semua Unix yang hanya butuh Python.</span></p>
+</details>
+
+<h2><span lang="en">More</span><span lang="id">Selengkapnya</span></h2>
+<p><a href="@HOME@"><span lang="en">Source code and guide</span><span lang="id">Kode sumber dan panduan</span></a> · <a href="@HOME@/blob/main/LICENSE">GPL-3.0</a> <span lang="en">or</span><span lang="id">atau</span> <a href="@HOME@/blob/main/LICENSE-GOLD.md">AuRecon Gold License</a></p>
+<p class="muted"><span lang="en">Only for systems you own or may test.</span><span lang="id">Hanya untuk sistem milik Anda atau yang boleh Anda uji.</span></p>
+</main>
+<script>
+const id = () => document.documentElement.lang === "id";
+const button = document.getElementById("language");
+const speak = (lang) => {
+  document.documentElement.lang = lang;
+  button.textContent = id() ? "English" : "Bahasa Indonesia";
+  for (const b of document.querySelectorAll(".box button")) b.textContent = id() ? "Salin" : "Copy";
+};
+for (const box of document.querySelectorAll(".box")) {
+  const copy = document.createElement("button");
+  copy.addEventListener("click", async () => {
+    await navigator.clipboard.writeText(box.querySelector("pre").textContent);
+    copy.textContent = id() ? "Tersalin" : "Copied";
+    setTimeout(() => speak(document.documentElement.lang), 1500);
+  });
+  if (navigator.clipboard) box.append(copy);
+}
+button.hidden = false;
+button.addEventListener("click", () => speak(id() ? "en" : "id"));
+speak(/^(id|in)\b/.test(navigator.language) ? "id" : "en");
+const a = navigator.userAgent;
+const here = /Android/.test(a) ? "termux" : /Windows/.test(a) ? "windows" : /Mac/.test(a) ? "macos" : /Fedora/.test(a) ? "fedora" : /Arch|Manjaro/.test(a) ? "arch" : "debian";
+document.getElementById(here).open = true;
+</script>
+</body>
+</html>
