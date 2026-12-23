@@ -1,0 +1,42 @@
+[package]
+name = "aurecon-engine"
+version = "1.0.0"
+edition = "2021"
+rust-version = "1.85"
+description = "Native engine of AuRecon: fast port, DNS and HTTP reconnaissance plus a small C layer for OS networking"
+license = "GPL-3.0-or-later OR LicenseRef-AuRecon-Gold-1.0"
+repository = "https://github.com/ZetaGo-Aurum/AuRecon"
+homepage = "https://github.com/ZetaGo-Aurum/AuRecon"
+authors = ["Aleocrophic (ZetaGo-Aurum)"]
+build = "build.rs"
+publish = false
+
+[[bin]]
+name = "aurecon-engine"
+path = "src/main.rs"
+
+[dependencies]
+flate2 = "1"
+httparse = "1.9"
+regex = "1.11"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1.40", features = ["io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[build-dependencies]
+cc = "1"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }

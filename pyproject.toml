@@ -1,0 +1,91 @@
+# SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-AuRecon-Gold-1.0
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "aurecon"
+version = "1.0.0"
+description = "AuRecon — a complete, honest reconnaissance tool for web, network, wireless, phone and people, with a golden terminal interface."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "GPL-3.0-or-later OR LicenseRef-AuRecon-Gold-1.0"
+license-files = ["LICENSE", "LICENSE-GOLD.md"]
+keywords = ["recon", "reconnaissance", "osint", "pentest", "security", "dns", "subdomain", "wifi", "tui"]
+authors = [{ name = "Aleocrophic" }]
+maintainers = [{ name = "Aleocrophic" }]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Console",
+    "Intended Audience :: Information Technology",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Rust",
+    "Topic :: Security",
+    "Topic :: Internet :: Name Service (DNS)",
+]
+dependencies = [
+    "httpx>=0.27",
+    "dnspython>=2.6",
+    "platformdirs>=4.0",
+    "click>=8.1",
+    "rich>=13.7",
+    "certifi",
+    "phonenumbers>=8.13",
+    "tomli>=2.0; python_version < '3.11'",
+]
+
+[project.optional-dependencies]
+tui = ["textual>=0.80"]
+serve = ["starlette>=0.37", "uvicorn>=0.30"]
+full = ["textual>=0.80", "starlette>=0.37", "uvicorn>=0.30"]
+
+[project.urls]
+Homepage = "https://github.com/ZetaGo-Aurum/AuRecon"
+Repository = "https://github.com/ZetaGo-Aurum/AuRecon"
+Documentation = "https://github.com/ZetaGo-Aurum/AuRecon#readme"
+Issues = "https://github.com/ZetaGo-Aurum/AuRecon/issues"
+
+[project.scripts]
+aurecon = "aurecon.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/aurecon"]
+artifacts = ["src/aurecon/_bin/*", "src/aurecon/data/*"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/aurecon", "engine", "scripts", "docs", "tests", "README.md", "LICENSE", "LICENSE-GOLD.md"]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 200
+src = ["src", "tests"]
+extend-exclude = ["engine"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "ASYNC", "C4", "PIE", "RUF"]
+ignore = [
+    "E731",    # a short lambda is sometimes the clearest name for a one-liner
+    "E741",    # single-letter names like e, m, r read well in tight parsers
+    "SIM102",  # a nested if can read better than one long condition
+    "SIM105",  # contextlib.suppress is not always clearer than try/except/pass
+    "SIM108",  # an explicit if/else can be clearer than a ternary
+    "B008",    # Depends()-style defaults are used on purpose
+    "RUF001", "RUF002", "RUF003",  # Indonesian text uses non-ASCII punctuation
+    "RUF012",  # plain class attributes do not all need ClassVar
+    "E501",    # dense data tables and bilingual string pairs stay on one line by design
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E501", "F841", "B011"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.mypy]
+python_version = "3.10"
+packages = ["aurecon"]
+mypy_path = "src"
+ignore_missing_imports = true
