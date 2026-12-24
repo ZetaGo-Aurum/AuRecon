@@ -1,0 +1,135 @@
+# SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-AuRecon-Gold-1.0
+#
+# git tag v1.0.0 && git push origin v1.0.0
+#
+# Runs all checks, then publishes the same files: a GitHub release, the package
+# repositories on GitHub Pages, the container image and, if wished, PyPI.
+# docs/PUBLISHING.md explains the one-time setup.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - run: |
+          grep -qx "__version__ = \"${GITHUB_REF_NAME#v}\"" src/aurecon/__init__.py || {
+            echo "::error::The tag is $GITHUB_REF_NAME but src/aurecon/__init__.py says otherwise."
+            exit 1
+          }
+
+  ci:
+    name: Checks
+    needs: version
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    name: GitHub release
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v8
+        with: { name: packages, path: dist }
+      # The part of CHANGELOG.md about this version.
+      - run: awk -v v="${GITHUB_REF_NAME#v}" '/^## / { on = index($2, v) == 1; next } on' CHANGELOG.md > notes.md
+      - run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "AuRecon ${GITHUB_REF_NAME#v}" --notes-file notes.md
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  repositories:
+    name: Package repositories
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.13" }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq createrepo-c
+      - uses: actions/download-artifact@v8
+        with: { name: packages, path: dist }
+      - id: pages
+        uses: actions/configure-pages@v6
+      - run: |
+          if [ -n "$KEY" ]; then
+            printf '%s\n' "$KEY" | gpg --batch --quiet --import
+            set -- --sign "$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr/ { print $10; exit }')"
+          else
+            echo "::warning::No secret APT_GPG_PRIVATE_KEY: the repositories are not signed. See docs/PUBLISHING.md."
+          fi
+          python packaging/build.py repos --site "$SITE" "$@"
+        env:
+          KEY: ${{ secrets.APT_GPG_PRIVATE_KEY }}
+          SITE: ${{ steps.pages.outputs.base_url }}
+      - uses: actions/upload-pages-artifact@v5
+        with: { path: public }
+      - id: deploy
+        uses: actions/deploy-pages@v5
+
+  image:
+    name: Container image
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.14" } # the one in the image
+      - uses: actions/download-artifact@v8
+        with: { name: packages, path: dist }
+      - run: |
+          for pair in amd64:x86_64 arm64:aarch64; do
+            mkdir -p "ready/out/${pair%:*}"
+            tar -xzf dist/aurecon-*-linux-"${pair#*:}".tar.gz -C "ready/out/${pair%:*}" --strip-components=1
+          done
+          python -m compileall -q --invalidation-mode unchecked-hash ready/out/*/lib
+      - run: |
+          echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker buildx create --use
+          docker buildx build --push --platform linux/amd64,linux/arm64 --build-context app=ready \
+            --tag ghcr.io/zetago-aurum/aurecon:latest --tag "ghcr.io/zetago-aurum/aurecon:${GITHUB_REF_NAME#v}" .
+        env:
+          TOKEN: ${{ github.token }}
+
+  pypi:
+    name: PyPI
+    needs: release
+    # Set the repository variable PYPI to true after adding this workflow as a trusted publisher.
+    if: vars.PYPI == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    environment:
+      name: pypi
+      url: https://pypi.org/p/aurecon
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { name: packages, path: dist }
+      - run: pipx run twine==7.0.0 upload dist/*.whl dist/aurecon-*[0-9].tar.gz

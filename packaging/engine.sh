@@ -23,7 +23,7 @@ for target; do
     esac
     case $target in
     *android*)
-        tools=$(ls -d "${ANDROID_NDK_HOME:?where is the NDK?}"/toolchains/llvm/prebuilt/*/bin | head -n 1)
+        for tools in "${ANDROID_NDK_HOME:?where is the NDK?}"/toolchains/llvm/prebuilt/*/bin; do :; done
         prefix=$target
         [ "$target" = armv7-linux-androideabi ] && prefix=armv7a-linux-androideabi
         lower=$(echo "$target" | tr - _)

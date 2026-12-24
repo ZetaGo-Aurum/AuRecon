@@ -1,0 +1,235 @@
+# SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-AuRecon-Gold-1.0
+#
+# Checks the code, builds every package and installs each one on its own system.
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_call: # release.yml publishes only what passed here
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  AURECON_SITE: http://127.0.0.1:8099
+  AURECON_REPO: http://127.0.0.1:8099/repo
+
+jobs:
+  style:
+    name: Style and types
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.13" }
+      - run: pip install --quiet -e '.[dev]'
+      - run: ruff check .
+      - run: mypy
+      - run: python scripts/lang.py
+      - run: node --check src/aurecon/web/static/app.js
+      - run: shellcheck install.sh packaging/*.sh tests/install/*.sh
+      - run: cargo fmt --check --manifest-path engine/Cargo.toml
+      - run: cargo clippy --locked --manifest-path engine/Cargo.toml -- -D warnings
+      - shell: pwsh
+        run: Invoke-ScriptAnalyzer install.ps1 -Settings packaging/PSScriptAnalyzerSettings.psd1 -EnableExit
+
+  tests:
+    name: Tests on ${{ matrix.os }}, Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, python: "3.10" }
+          - { os: ubuntu-latest, python: "3.14" }
+          - { os: macos-latest, python: "3.13" }
+          - { os: windows-latest, python: "3.13" }
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v7
+        with: { python-version: "${{ matrix.python }}" }
+      - run: cargo test --release --locked --manifest-path engine/Cargo.toml
+      - run: cargo build --release --locked --manifest-path engine/Cargo.toml
+      - run: pip install --quiet -e '.[dev]'
+      - run: pytest
+
+  engines:
+    name: Engine for ${{ matrix.for }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - for: Linux
+            targets: x86_64-unknown-linux-musl aarch64-unknown-linux-musl arm-unknown-linux-musleabihf i686-unknown-linux-musl riscv64gc-unknown-linux-musl
+          - for: Android
+            targets: aarch64-linux-android armv7-linux-androideabi x86_64-linux-android i686-linux-android
+          - for: macOS and Windows
+            targets: universal2-apple-darwin x86_64-pc-windows-gnu
+            needs: x86_64-apple-darwin aarch64-apple-darwin x86_64-pc-windows-gnu
+    env:
+      TARGETS: ${{ matrix.targets }}
+      NEEDS: ${{ matrix.needs || matrix.targets }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.13" }
+      - run: pip install --quiet cargo-zigbuild==0.25.1 ziglang==0.17.1
+      - run: rustup target add $NEEDS
+      - run: ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}" packaging/engine.sh engines $TARGETS
+      - uses: actions/upload-artifact@v7
+        with: { name: "engine-${{ strategy.job-index }}", path: engines, retention-days: 7 }
+
+  packages:
+    name: Packages
+    needs: engines
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.13" }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq rpm createrepo-c
+      - uses: actions/download-artifact@v8
+        with: { pattern: "engine-*", path: build/engines, merge-multiple: true }
+      - run: python packaging/build.py deb termux pacman rpm portable windows wheels
+      - run: pipx run twine==7.0.0 check --strict dist/*.whl dist/aurecon-*[0-9].tar.gz
+      # Signed by a key that lives as long as this job, to try the signed way too.
+      - run: |
+          gpg --batch --passphrase '' --quick-gen-key test@example.org rsa4096 sign never
+          python packaging/build.py repos --site "$AURECON_SITE" --sign test@example.org
+      - uses: actions/upload-artifact@v7
+        with: { name: packages, path: dist, retention-days: 7 }
+      - uses: actions/upload-artifact@v7
+        with: { name: test-site, path: public, include-hidden-files: true, retention-days: 7 }
+
+  linux:
+    name: Install on ${{ matrix.image }}
+    needs: packages
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - debian:12
+          - debian:13
+          - ubuntu:22.04
+          - ubuntu:24.04
+          - kalilinux/kali-rolling
+          - archlinux
+          - manjarolinux/base
+          - fedora
+          - opensuse/tumbleweed
+          - alpine
+          - termux/termux-docker:x86_64
+    env:
+      IMAGE: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v8
+        with: { name: packages, path: dist }
+      - uses: actions/download-artifact@v8
+        with: { name: test-site, path: public }
+      - run: tests/install/run.sh "$IMAGE"
+
+  macos:
+    name: Install on macOS
+    needs: packages
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v8
+        with: { name: packages, path: dist }
+      - uses: actions/download-artifact@v8
+        with: { name: test-site, path: public }
+      - run: |
+          tests/install/serve.sh public dist 8099 "$RUNNER_TEMP" &
+          sleep 3
+          WAYS=package PORT=8765 sh tests/install/inside.sh
+
+  windows:
+    name: Install on Windows (${{ matrix.shell }})
+    needs: packages
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shell: [powershell, pwsh]
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v8
+        with: { name: packages, path: dist }
+      - uses: actions/download-artifact@v8
+        with: { name: test-site, path: public }
+      - run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory site/repo/releases/latest | Out-Null
+          Copy-Item public/* site -Recurse
+          Copy-Item dist site/repo/releases/latest/download -Recurse
+          Start-Process python -ArgumentList '-m http.server --bind 127.0.0.1 --directory site 8099' -NoNewWindow
+          Start-Sleep 3
+          irm "$env:AURECON_SITE/install.ps1" | iex
+          & "$env:ProgramFiles\Git\bin\bash.exe" tests/install/check.sh 8765
+          if ($LASTEXITCODE) { exit 1 }
+          irm "$env:AURECON_SITE/install.ps1" | iex
+          aurecon --version
+          & ([scriptblock]::Create((irm "$env:AURECON_SITE/install.ps1"))) -Uninstall
+          if (Test-Path "$env:LOCALAPPDATA\Programs\AuRecon") { throw 'still there' }
+
+  source:
+    name: Build from source on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - run: sh install.sh --source --user
+      - run: PATH="$HOME/.local/bin:$PATH" sh tests/install/check.sh
+
+  homebrew:
+    name: Homebrew
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false, path: tap }
+      # The formula of this commit, pointed at this commit.
+      - run: |
+          cd tap
+          git config user.name test
+          git config user.email test@example.org
+          sed -i '' "s|url .*|url \"file://$PWD\", using: :git, revision: \"$(git rev-parse HEAD)\", version: \"$(sed -n 's/^__version__ = "\(.*\)"/\1/p' src/aurecon/__init__.py)\"|" Formula/aurecon.rb
+          git checkout --quiet -B main
+          git commit --quiet --all --message test
+          brew tap zetago-aurum/aurecon "$PWD"
+      - run: brew style zetago-aurum/aurecon/aurecon
+      - run: brew install --formula zetago-aurum/aurecon/aurecon
+      - run: brew test zetago-aurum/aurecon/aurecon
+      - run: sh tap/tests/install/check.sh
+
+  docker:
+    name: Container image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - run: docker build --tag aurecon .
+      - run: docker run --rm aurecon --version
+      - run: docker run --rm aurecon demo --scan
+      - run: docker run --rm --entrypoint sh --volume "$PWD/tests:/tests:ro" aurecon -c 'aurecon doctor | grep "Native engine *[0-9]"'

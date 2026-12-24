@@ -5,10 +5,12 @@
     python packaging/build.py deb termux pacman rpm portable windows wheels
     python packaging/build.py repos --sign KEY
     python packaging/build.py folder --machine x86_64-unknown-linux-musl
+    python packaging/build.py system --machine NAME
 
 Every package carries the same folder: AuRecon, the Python libraries it needs
 (all of them pure Python, pinned with hashes) and the engine for that machine.
 So a package depends on Python alone and works the same on every system.
+`folder` writes a folder that works anywhere, `system` one to copy into /.
 
 The same source gives the same bytes: times come from SOURCE_DATE_EPOCH or
 from the last commit. Only the standard library is used; `rpm` also needs
@@ -110,8 +112,11 @@ def version() -> str:
 def epoch() -> int:
     if own := os.environ.get("SOURCE_DATE_EPOCH"):
         return int(own)
-    done = subprocess.run(["git", "log", "-1", "--format=%ct"], cwd=ROOT, capture_output=True, text=True, check=False)
-    return int(done.stdout.strip() or 1767225600)
+    if git := shutil.which("git"):  # a source archive has no history, and a small system no git
+        done = subprocess.run([git, "log", "-1", "--format=%ct"], cwd=ROOT, capture_output=True, text=True, check=False)
+        if done.stdout.strip():
+            return int(done.stdout)
+    return 1767225600
 
 
 VERSION, EPOCH = version(), epoch()
@@ -716,13 +721,13 @@ WAYS: dict[str, Callable[[Kit, Path], None]] = {"deb": deb, "termux": termux, "p
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("what", nargs="+", choices=[*WAYS, "folder", "repos"], metavar="WHAT", help=f"any of: {', '.join([*WAYS, 'folder', 'repos'])}")
+    p.add_argument("what", nargs="+", choices=[*WAYS, "folder", "system", "repos"], metavar="WHAT", help=f"any of: {', '.join([*WAYS, 'folder', 'system', 'repos'])}")
     p.add_argument("--engines", type=Path, default=ROOT / "build/engines", help="folder with TARGET/aurecon-engine (default: build/engines)")
     p.add_argument("--dist", type=Path, default=ROOT / "dist", help="where packages go (default: dist)")
     p.add_argument("--public", type=Path, default=ROOT / "public", help="where repositories go (default: public)")
     p.add_argument("--site", default="https://zetago-aurum.github.io/AuRecon", help="address the repositories are served from")
     p.add_argument("--sign", default="", metavar="KEY", help="gpg key for the repositories")
-    p.add_argument("--machine", default="", help="for `folder`: whose engine to put in, a name in --engines")
+    p.add_argument("--machine", default="", help="for `folder` and `system`: whose engine to put in, a name in --engines")
     o = p.parse_args()
     kit = Kit(o.engines) if set(o.what) - {"repos"} else None
     for what in o.what:
@@ -732,9 +737,11 @@ def main() -> None:
         assert kit
         if what == "folder":  # what `portable` packs, ready to use
             save(anywhere(kit, Machine(o.machine)), o.dist / "folder")
+        elif what == "system":  # for people who write packages of their own
+            save({**system(kit, Machine(o.machine)), **under("usr/share/licenses/aurecon", documents())}, o.dist / "system")
         else:
             WAYS[what](kit, o.dist)
-    if kit and "folder" not in o.what:
+    if kit and not {"folder", "system"} & set(o.what):
         sums(o.dist)
 
 

@@ -1,0 +1,13 @@
+*
+!engine
+engine/target
+!packaging
+packaging/windows/target
+!src
+**/__pycache__
+!README.md
+!README.id.md
+!LICENSE
+!LICENSE-GOLD.md
+!NOTICE.md
+!CHANGELOG.md

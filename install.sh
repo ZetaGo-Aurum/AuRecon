@@ -12,6 +12,8 @@
 #   --uninstall  remove AuRecon again; settings and history stay
 #   --help       show this text
 #
+# AURECON_LANG=id in the environment gives these messages in Indonesian.
+#
 # Debian, Ubuntu, Kali, Arch, Manjaro, Fedora, openSUSE and Termux get a package
 # and its repository, so later updates come with the system's own. Any other
 # system gets a folder that needs nothing but Python 3.10 or newer.
@@ -22,8 +24,8 @@ home=${AURECON_REPO:-https://github.com/ZetaGo-Aurum/AuRecon}
 work=
 sudo=
 
-case ${LC_ALL:-${LC_MESSAGES:-${LANG:-}}} in
-id*|in_*) id=1 ;;
+case ${AURECON_LANG:-} in
+id*) id=1 ;;
 *) id= ;;
 esac
 if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
@@ -157,13 +159,18 @@ fedora() {
         $sudo zypper --non-interactive --gpg-auto-import-keys install aurecon
     else
         $sudo cp "$work/repo" /etc/yum.repos.d/aurecon.repo
-        $sudo "$(has dnf && echo dnf || echo yum)" install -y aurecon
+        $sudo dnf install -y aurecon || {
+            $sudo rm -f /etc/yum.repos.d/aurecon.repo
+            say "The package does not fit this system (Python 3.10 is needed); trying without it." \
+                "Paketnya tidak cocok untuk sistem ini (butuh Python 3.10); mencoba tanpa paket."
+            folder
+        }
     fi
 }
 
 # ---- a folder of its own ----------------------------------------------------
 
-python() { # sets $py to a Python that is new enough
+find_python() { # sets $py to a Python that is new enough
     for py in "${AURECON_PYTHON:-python3}" python3.15 python3.14 python3.13 python3.12 python3.11 python3.10 python; do
         has "$py" && "$py" -c 'import sys, ssl, sqlite3; sys.exit(sys.version_info < (3, 10))' 2> /dev/null && return
     done
@@ -197,7 +204,7 @@ places() { # sets $app and $bin
 }
 
 folder() { # the finished folder from the newest release, or built here
-    python
+    find_python
     places
     if [ -z "$from_source" ] && fetch "$home/releases/latest/download/SHA256SUMS" "$work/sums"; then
         name=$(sed -n "s/^[0-9a-f]*  \(aurecon-.*-$(machine)\.tar\.gz\)$/\1/p" "$work/sums")
@@ -341,7 +348,7 @@ main() {
         --source) from_source=1 ;;
         --uninstall) remove=1 ;;
         -h|--help)
-            sed -n '4,18s/^# \{0,1\}//p' "$0"
+            sed -n '4,20s/^# \{0,1\}//p' "$0"
             return
             ;;
         *) die "Unknown option: $arg (try --help)" "Opsi tidak dikenal: $arg (coba --help)" ;;
