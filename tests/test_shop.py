@@ -7,6 +7,7 @@ from collections.abc import Iterator
 
 import pytest
 
+from aurecon import demo
 from aurecon.core.engine import Engine
 from aurecon.core.models import ScanResult
 from aurecon.core.score import score
@@ -67,7 +68,7 @@ def test_details(result: ScanResult, shop: str) -> None:
     word = result.get("document", f"{shop}/dokumen/harga.docx")
     assert word and "KASIR-01" in word.data["people"]
     env = next(f for f in result.findings.values() if f.id == "exposed-env")
-    assert "DB_PASSWORD" in env.vars["keys"] and "emas-24k-rahasia" not in str(env)
+    assert "DB_PASSWORD" in env.vars["keys"] and demo.FAKE["env"] not in str(env)
     folder = result.get("url", f"{shop}/cadangan/")
     assert folder and folder.data["status"] == 200 and "skipped" not in folder.data
     for secret in result.of("secret"):

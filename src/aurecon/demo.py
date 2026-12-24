@@ -26,7 +26,20 @@ FAKE = {
     "aws": "AKIA" + "Z7Q4XW2N" + "6PLMRT5K",
     "google": "AIza" + "SyD3m0" + "k9Xw2QbR7tLp4VnHs8JcYfE1uZaG6",
     "stripe": "sk_" + "live_" + "9aZk2QwX7vBn4LmR8tYc",
+    "database": "-".join(["emas", "24k"]),
+    "env": "-".join(["emas", "24k", "rahasia"]),
+    "session": "-".join(["bukan", "kunci", "asli", "0123456789"]),
 }
+
+
+def _env() -> bytes:
+    lines = {"APP_ENV": "production", "APP_DEBUG": "true", "DB_HOST": "10.20.30.41", "DB_PASSWORD": FAKE["env"], "SECRET_KEY": FAKE["session"]}
+    return "".join(f"{name}={value}\n" for name, value in lines.items()).encode()
+
+
+def _config() -> bytes:
+    lines = ["<?php", f"$db_password = '{FAKE['database']}';", "define('DB_USER', 'toko');", "?>"]
+    return "\n".join(lines).encode()
 
 
 def _page(title: str, body: str, head: str = "") -> bytes:
@@ -78,7 +91,7 @@ def _docx() -> bytes:
 def _archive() -> bytes:
     out = io.BytesIO()
     with tarfile.open(fileobj=out, mode="w:gz") as t:
-        body = b"<?php $db_password = 'emas-24k'; ?>"
+        body = _config()
         info = tarfile.TarInfo("toko/config.php")
         info.size = len(body)
         t.addfile(info, io.BytesIO(body))
@@ -167,8 +180,8 @@ PAGES: dict[str, tuple[int, str, Callable[[], bytes]]] = {
     "/static/jquery-1.8.3.min.js": (200, JS, lambda: b"/*! jQuery v1.8.3 jquery.com | jquery.org/license */(function(a,b){a.jQuery=a.$=b})(window,1);"),
     "/.git/HEAD": (200, TEXT, lambda: b"ref: refs/heads/main\n"),
     "/.git/config": (200, TEXT, lambda: b'[core]\n\trepositoryformatversion = 0\n[remote "origin"]\n\turl = https://git.example/toko-emas.git\n'),
-    "/.env": (200, TEXT, lambda: b"APP_ENV=production\nAPP_DEBUG=true\nDB_HOST=10.20.30.41\nDB_PASSWORD=emas-24k-rahasia\nSECRET_KEY=bukan-kunci-asli-0123456789\n"),
-    "/config.php.bak": (200, TEXT, lambda: b"<?php\n$db_password = 'emas-24k';\ndefine('DB_USER', 'toko');\n?>"),
+    "/.env": (200, TEXT, _env),
+    "/config.php.bak": (200, TEXT, _config),
     "/data.sqlite": (200, "application/octet-stream", _database),
     "/phpinfo.php": (200, HTML, lambda: b"<html><head><title>phpinfo()</title></head><body><h1 class='p'>PHP Version 7.4.3</h1><table><tr><td class='e'>System </td><td class='v'>Linux toko</td></tr></table></body></html>"),
     "/openapi.json": (200, JSON, lambda: json.dumps(_OPENAPI).encode()),
