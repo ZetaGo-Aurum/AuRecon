@@ -37,8 +37,25 @@ Everything can be done in a browser, also on a phone.
 
 5. **Press the button** (next section).
 
-6. **Make the container image public**, after the first release: your profile → Packages →
-   aurecon → Package settings → Change visibility. GitHub starts every image as private.
+6. **Look at the container image** after the first release: your profile → Packages → aurecon. If
+   it says *Private*, nobody else can fetch it: Package settings → Change visibility.
+
+7. **PyPI, if you want `pip install aurecon`.** Nobody has to approve it there, so this command
+   works wherever there is a Python, without our installer before it; in Termux after `pkg install
+   python`. Make an account at [pypi.org](https://pypi.org/account/register/) and turn on its two-step
+   login. Then, under [Publishing](https://pypi.org/manage/account/publishing/), add a *pending
+   publisher* for GitHub:
+
+   | Field | Value |
+   |---|---|
+   | PyPI Project Name | `aurecon` |
+   | Owner | `ZetaGo-Aurum` |
+   | Repository name | `AuRecon` |
+   | Workflow name | `pypi.yml` |
+   | Environment name | `pypi` |
+
+   Now **Actions → PyPI → Run workflow** puts the newest release there. No password or token is
+   needed, and later releases follow by themselves. The name is yours only after that first upload.
 
 ## Every release
 
@@ -60,7 +77,7 @@ systems, and only then publishes those same files:
 | Pages: `aurecon.json` | `scoop install …/aurecon.json` |
 | `Formula/aurecon.rb` on `main` | `brew install zetago-aurum/aurecon/aurecon` |
 | `ghcr.io/zetago-aurum/aurecon` | `docker run`, for x86-64 and ARM |
-| PyPI, if you want it | `pipx install aurecon` |
+| PyPI, after step 7 | `pip install aurecon`, `pipx install aurecon` |
 
 If a check fails, nothing is published. Mend it and press the button again. A published version is
 never replaced: raise the number instead.
@@ -77,11 +94,6 @@ jobs.
 The last step, **Installs**, then goes to the public addresses like anybody else and installs AuRecon
 with apt, pkg, pacman, dnf, zypper, Homebrew, Scoop, pipx, Docker and the two scripts. **Actions →
 Installs → Run workflow** repeats that whenever you like, for example when somebody reports trouble.
-
-**PyPI**: on pypi.org → Your account → Publishing, add a pending publisher with project `aurecon`,
-owner `ZetaGo-Aurum`, repository `AuRecon`, workflow `release.yml`, environment `pypi`. Then set the
-repository variable `PYPI` to `true` (Settings → Secrets and variables → Actions → Variables). No
-password or token is needed. The name is yours only after the first upload.
 
 ## By hand
 

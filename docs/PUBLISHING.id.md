@@ -38,8 +38,26 @@ Semuanya bisa dilakukan lewat browser, juga dari ponsel.
 
 5. **Tekan tombolnya** (bagian berikut).
 
-6. **Jadikan image container publik**, sesudah rilis pertama: profil Anda → Packages → aurecon →
-   Package settings → Change visibility. GitHub membuat setiap image privat pada awalnya.
+6. **Periksa image container** sesudah rilis pertama: profil Anda → Packages → aurecon. Kalau di
+   sana tertulis *Private*, orang lain tidak bisa mengunduhnya: Package settings → Change visibility.
+
+7. **PyPI, kalau mau `pip install aurecon`.** Di sana tidak perlu persetujuan siapa pun, jadi perintah
+   itu jalan di mana pun ada Python, tanpa pemasang kita lebih dulu; di Termux sesudah `pkg install
+   python`. Buat akun di [pypi.org](https://pypi.org/account/register/) dan nyalakan login dua
+   langkahnya. Lalu di [Publishing](https://pypi.org/manage/account/publishing/) tambahkan *pending
+   publisher* untuk GitHub:
+
+   | Kolom | Isi |
+   |---|---|
+   | PyPI Project Name | `aurecon` |
+   | Owner | `ZetaGo-Aurum` |
+   | Repository name | `AuRecon` |
+   | Workflow name | `pypi.yml` |
+   | Environment name | `pypi` |
+
+   Setelah itu **Actions → PyPI → Run workflow** mengirim rilis terbaru ke sana. Tidak perlu kata
+   sandi atau token, dan rilis berikutnya menyusul sendiri. Namanya baru menjadi milik Anda sesudah
+   unggahan pertama itu.
 
 ## Setiap rilis
 
@@ -62,7 +80,7 @@ memasangnya di selusin sistem, dan baru kemudian menerbitkan berkas yang sama:
 | Pages: `aurecon.json` | `scoop install …/aurecon.json` |
 | `Formula/aurecon.rb` di `main` | `brew install zetago-aurum/aurecon/aurecon` |
 | `ghcr.io/zetago-aurum/aurecon` | `docker run`, untuk x86-64 dan ARM |
-| PyPI, kalau mau | `pipx install aurecon` |
+| PyPI, sesudah langkah 7 | `pip install aurecon`, `pipx install aurecon` |
 
 Bila satu pemeriksaan gagal, tidak ada yang diterbitkan. Perbaiki, lalu tekan tombolnya lagi. Versi
 yang sudah terbit tidak pernah diganti: naikkan nomornya.
@@ -79,12 +97,6 @@ Re-run failed jobs.
 Langkah terakhir, **Installs**, lalu mendatangi alamat publiknya seperti orang lain dan memasang
 AuRecon lewat apt, pkg, pacman, dnf, zypper, Homebrew, Scoop, pipx, Docker, dan kedua skrip. **Actions
 → Installs → Run workflow** mengulanginya kapan saja, misalnya saat ada yang melaporkan masalah.
-
-**PyPI**: di pypi.org → Your account → Publishing, tambahkan pending publisher dengan project
-`aurecon`, owner `ZetaGo-Aurum`, repository `AuRecon`, workflow `release.yml`, environment `pypi`.
-Lalu isi variabel repositori `PYPI` dengan `true` (Settings → Secrets and variables → Actions →
-Variables). Tidak perlu kata sandi atau token. Namanya baru menjadi milik Anda sesudah unggahan
-pertama.
 
 ## Secara manual
 

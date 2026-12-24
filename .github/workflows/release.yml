@@ -3,8 +3,8 @@
 # Actions → Release → Run workflow, on main.
 #
 # Runs all checks, then publishes the same files: a GitHub release with its tag,
-# the package repositories on GitHub Pages, the container image and, if wished,
-# PyPI. docs/PUBLISHING.md explains the one-time setup.
+# the package repositories on GitHub Pages, the container image and, once the
+# owner has begun there, PyPI. docs/PUBLISHING.md explains the one-time setup.
 name: Release
 
 on:
@@ -145,16 +145,17 @@ jobs:
 
   pypi:
     name: PyPI
-    needs: release
-    # Set the repository variable PYPI to true after adding this workflow as a trusted publisher.
-    if: vars.PYPI == 'true'
+    needs: installs
     runs-on: ubuntu-latest
     permissions:
-      id-token: write
-    environment:
-      name: pypi
-      url: https://pypi.org/p/aurecon
+      actions: write
     steps:
-      - uses: actions/download-artifact@v8
-        with: { name: packages, path: dist }
-      - run: pipx run twine==7.0.0 upload dist/*.whl $(find dist -regex '.*/aurecon-[0-9.]+\.tar\.gz')
+      # The first time is up to the owner, see pypi.yml.
+      - run: |
+          if curl -fsS -o /dev/null https://pypi.org/simple/aurecon/; then
+            gh workflow run pypi.yml --ref main --repo "$GITHUB_REPOSITORY"
+          else
+            echo "::notice::AuRecon is not on PyPI yet. See docs/PUBLISHING.md."
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}

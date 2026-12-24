@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-AuRecon-Gold-1.0
+#
+# Puts the newest release on PyPI, so that "pip install aurecon" works on every
+# system without adding a source first: Actions → PyPI → Run workflow.
+#
+# Before the first time, pypi.org has to know that this workflow may do so;
+# docs/PUBLISHING.md has the steps. After that, releases start it by themselves.
+name: PyPI
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    name: Upload
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # in place of a password
+    environment:
+      name: pypi
+      url: https://pypi.org/p/aurecon
+    outputs:
+      version: ${{ steps.files.outputs.version }}
+    steps:
+      - id: files
+        run: |
+          tag=$(gh release view --json tagName --jq .tagName)
+          gh release download "$tag" --dir dist --pattern '*.whl' --pattern "aurecon-${tag#v}.tar.gz"
+          gh release download "$tag" --pattern SHA256SUMS
+          cd dist && sha256sum --check --ignore-missing ../SHA256SUMS
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+      - run: |
+          upload() { pipx run twine==7.0.0 upload --skip-existing "$@"; }
+          upload dist/*-none-any.whl dist/*.tar.gz # enough for every system; the others bring the engine
+          for wheel in dist/*.whl; do
+            upload "$wheel" || echo "::warning::PyPI does not take $wheel"
+          done
+
+  try:
+    name: Try it
+    needs: upload
+    runs-on: ubuntu-latest
+    env:
+      WANT: aurecon==${{ needs.upload.outputs.version }}
+    steps:
+      # A new version needs a moment to show up.
+      - run: |
+          for _ in $(seq 20); do
+            ! pipx install "$WANT" || break
+            sleep 15
+          done
+          aurecon --version
+          aurecon demo --scan | grep '2 critical'
+      - name: On Android
+        run: |
+          docker run --rm termux/termux-docker:x86_64 sh -euc '
+            export TERMUX_PKG_NO_MIRROR_SELECT=1
+            yes | pkg install python > /dev/null
+            pip install "$1"
+            aurecon doctor | grep "Native engine *[0-9]"
+            aurecon demo --scan | grep "2 critical"' - "$WANT"
