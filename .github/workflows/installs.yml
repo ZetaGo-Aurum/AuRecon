@@ -57,7 +57,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
-      - run: docker run --rm --volume "$PWD/tests/install:/tests:ro" "$IMAGE" sh /tests/inside.sh "$SITE" "$REPO" 8765
+      - run: tests/install/run.sh "$IMAGE"
 
   pipx:
     name: pipx
