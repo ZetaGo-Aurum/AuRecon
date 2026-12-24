@@ -393,8 +393,8 @@ def termux(kit: Kit, out: Path) -> None:
     def make(m: Machine) -> None:
         tree = system(kit, m, TERMUX)
         tree |= under(f"{TERMUX}/share/doc/aurecon", {n: f for n, f in documents().items() if n != "CHANGELOG.md"})
-        more = "Recommends: ca-certificates\nSuggests: termux-api\n"
-        write(out / f"aurecon_{VERSION}_termux_{m.termux}.deb", deb_file(tree, m.termux, "python (>= 3.10)", more))
+        needs, more = "python (>= 3.10), ca-certificates", "Suggests: termux-api\n"
+        write(out / f"aurecon_{VERSION}_termux_{m.termux}.deb", deb_file(tree, m.termux, needs, more))
 
     each(kit, lambda m: m.termux, make)
 

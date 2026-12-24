@@ -129,7 +129,8 @@ debian() {
 
 termux() {
     with_apt termux "$PREFIX"
-    pkg install -y aurecon
+    # Python recommends a compiler and a window toolkit there: 120 MB that nobody needs for this.
+    pkg install -y --no-install-recommends aurecon
 }
 
 pacman_conf() { # takes our part out of the settings and adds what comes in instead
