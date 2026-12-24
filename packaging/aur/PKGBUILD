@@ -12,6 +12,7 @@ makedepends=(git python-pip rust)
 optdepends=('chromium: pictures of web sites'
             'iw: WiFi networks around you'
             'networkmanager: WiFi networks around you')
+options=(!lto) # the C parts must be readable for Rust's linker
 source=("git+$url.git#tag=v$pkgver")
 sha256sums=(SKIP)
 

@@ -52,6 +52,20 @@ for options; do
     # shellcheck disable=SC2086
     setup $options # an update
     aurecon --version
+    if [ -z "$options" ]; then # package managers know the other spelling, too
+        if [ -n "${TERMUX_VERSION:-}" ]; then other='pkg uninstall -y aurecon && pkg install -y AuRecon'
+        elif dpkg -s aurecon; then other='apt-get remove -y aurecon && apt-get install -y AuRecon'
+        elif pacman -Q aurecon; then other='pacman -R --noconfirm aurecon && pacman -S --noconfirm AuRecon'
+        elif rpm -q aurecon; then other=$(command -v zypper || command -v dnf) && other="$other remove -y aurecon && $other install -y AuRecon"
+        else other=''
+        fi > /dev/null 2>&1
+        if [ -n "$other" ]; then
+            echo "== $other"
+            sh -c "$other" > "$work/log" 2>&1 || { cat "$work/log"; exit 1; }
+            hash -r
+            aurecon --version
+        fi
+    fi
     # shellcheck disable=SC2086
     setup --uninstall $options
     hash -r # forget where the command was

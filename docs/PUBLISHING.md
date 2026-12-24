@@ -31,9 +31,12 @@ Everything can be done in a browser, also on a phone.
    Without the secret a release still works. The repositories are then unsigned, and the installer
    says so.
 
-4. **Press the button** (next section).
+4. **Let people report weaknesses in private**: Settings → Advanced Security → Private vulnerability
+   reporting → Enable. [SECURITY.md](../SECURITY.md) sends them there.
 
-5. **Make the container image public**, after the first release: your profile → Packages →
+5. **Press the button** (next section).
+
+6. **Make the container image public**, after the first release: your profile → Packages →
    aurecon → Package settings → Change visibility. GitHub starts every image as private.
 
 ## Every release
@@ -58,8 +61,9 @@ systems, and only then publishes those same files:
 | `ghcr.io/zetago-aurum/aurecon` | `docker run`, for x86-64 and ARM |
 | PyPI, if you want it | `pipx install aurecon` |
 
-If a check fails, nothing is published. Mend it and press the button again. A published version
-is never replaced: raise the number instead.
+If a check fails, nothing is published. Mend it and press the button again. A published version is
+never replaced: raise the number instead. When GitHub has no Mac free, it cancels a macOS job after
+fifteen minutes without having run anything: open the run and choose Re-run failed jobs.
 
 **PyPI**: on pypi.org → Your account → Publishing, add a pending publisher with project `aurecon`,
 owner `ZetaGo-Aurum`, repository `AuRecon`, workflow `release.yml`, environment `pypi`. Then set the

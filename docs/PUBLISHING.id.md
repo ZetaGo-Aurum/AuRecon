@@ -32,9 +32,12 @@ Semuanya bisa dilakukan lewat browser, juga dari ponsel.
    Tanpa secret itu rilis tetap jalan. Repositorinya jadi tidak bertanda tangan, dan pemasang akan
    memberitahukannya.
 
-4. **Tekan tombolnya** (bagian berikut).
+4. **Buka jalur laporan kerentanan yang privat**: Settings → Advanced Security → Private
+   vulnerability reporting → Enable. [SECURITY.md](../SECURITY.md) mengarahkan orang ke sana.
 
-5. **Jadikan image container publik**, sesudah rilis pertama: profil Anda → Packages → aurecon →
+5. **Tekan tombolnya** (bagian berikut).
+
+6. **Jadikan image container publik**, sesudah rilis pertama: profil Anda → Packages → aurecon →
    Package settings → Change visibility. GitHub membuat setiap image privat pada awalnya.
 
 ## Setiap rilis
@@ -61,7 +64,9 @@ memasangnya di selusin sistem, dan baru kemudian menerbitkan berkas yang sama:
 | PyPI, kalau mau | `pipx install aurecon` |
 
 Bila satu pemeriksaan gagal, tidak ada yang diterbitkan. Perbaiki, lalu tekan tombolnya lagi. Versi
-yang sudah terbit tidak pernah diganti: naikkan nomornya.
+yang sudah terbit tidak pernah diganti: naikkan nomornya. Kalau GitHub kehabisan mesin Mac, pekerjaan
+macOS dibatalkan setelah lima belas menit tanpa sempat berjalan: buka alurnya dan pilih Re-run failed
+jobs.
 
 **PyPI**: di pypi.org → Your account → Publishing, tambahkan pending publisher dengan project
 `aurecon`, owner `ZetaGo-Aurum`, repository `AuRecon`, workflow `release.yml`, environment `pypi`.

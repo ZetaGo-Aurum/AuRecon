@@ -30,7 +30,10 @@ done
 
 bad=0
 while read -r job port image; do
-    if wait "$job"; then echo "ok   $image"; else
+    if wait "$job"; then
+        echo "ok   $image"
+        sed -n 's/^== /     /p' "$work/$port"
+    else
         bad=1
         echo "BAD  $image"
         sed 's/^/     /' "$work/$port"
