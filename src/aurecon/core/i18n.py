@@ -41,11 +41,11 @@ LANGUAGES: dict[str, Language] = {
     "de": Language("Deutsch", "German", "."),
     "es": Language("Español", "Spanish", "."),
     "fr": Language("Français", "French", "\u00a0", one=("0", "1")),
-    "hi": Language("हिन्दी", "Hindi"),
+    "hi": Language("हिन्दी", "Hindi", one=("0", "1")),
     "id": Language("Bahasa Indonesia", "Indonesian", "."),
     "ja": Language("日本語", "Japanese"),
     "ko": Language("한국어", "Korean"),
-    "pt": Language("Português", "Portuguese", "."),
+    "pt": Language("Português", "Portuguese", ".", one=("0", "1")),
     "ru": Language("Русский", "Russian", "\u00a0"),
     "zh": Language("中文", "Chinese"),
 }
