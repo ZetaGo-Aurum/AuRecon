@@ -237,8 +237,8 @@ jobs:
           & ([scriptblock]::Create((irm "$env:AURECON_SITE/install.ps1"))) -Uninstall
           if (Test-Path "$env:LOCALAPPDATA\Programs\AuRecon") { throw 'still there' }
           # Scoop's file names the release on GitHub, which is here on this machine.
-          (Get-Content public/aurecon.json -Raw) -replace 'https://[^"]*/releases/download/v[0-9.]+', "$env:AURECON_REPO/releases/latest/download" | Set-Content aurecon.json
-          tests/install/scoop.ps1 ./aurecon.json
+          (Get-Content public/aurecon.json -Raw) -replace 'https://[^"]*/releases/download/v[0-9.]+', "$env:AURECON_REPO/releases/latest/download" | Set-Content site/aurecon.json
+          tests/install/scoop.ps1 "$env:AURECON_SITE/aurecon.json"
 
   source:
     name: Build from source

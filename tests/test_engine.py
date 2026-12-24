@@ -7,6 +7,7 @@ import asyncio
 import socket
 import threading
 from collections.abc import Iterator
+from contextlib import suppress
 from typing import Any
 
 import pytest
@@ -40,14 +41,12 @@ def services() -> Iterator[dict[int, list[bytes]]]:
         sockets.append(s)
 
         def work(s: socket.socket = s, port: int = port, reply: bytes = reply) -> None:
-            while True:
-                try:
+            with suppress(OSError):  # closed at the end of the test
+                while True:
                     data, who = s.recvfrom(2048)
-                except OSError:
-                    return
-                asked.setdefault(port, []).append(data)
-                if reply:
-                    s.sendto(reply, who)
+                    asked.setdefault(port, []).append(data)
+                    if reply:
+                        s.sendto(reply, who)
 
         threading.Thread(target=work, daemon=True).start()
     yield asked
