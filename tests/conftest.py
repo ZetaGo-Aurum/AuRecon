@@ -32,6 +32,15 @@ from aurecon.core.scan import Scan
 ROOT = Path(__file__).resolve().parent.parent
 
 
+@pytest.fixture(scope="module", autouse=True)
+def own_home(tmp_path_factory: pytest.TempPathFactory) -> Iterator[None]:
+    """Settings, history and permissions of one test file never reach the next."""
+    before = os.environ["AURECON_HOME"]
+    os.environ["AURECON_HOME"] = str(tmp_path_factory.mktemp("aurecon"))
+    yield
+    os.environ["AURECON_HOME"] = before
+
+
 @pytest.fixture(autouse=True)
 def english() -> None:
     set_language("en")

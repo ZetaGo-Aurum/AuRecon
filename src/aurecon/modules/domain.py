@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 import dns.exception
+import dns.name
 import dns.query
 import dns.rdatatype
 import dns.xfr
@@ -374,7 +375,8 @@ async def registered(ctx: Context) -> None:
 def _transfer(domain: str, ip: str) -> list[tuple[str, str, str]]:
     zone = dns.zone.Zone(domain)
     dns.query.inbound_xfr(ip, zone, timeout=6, lifetime=25)
-    return [(name.derelativize(zone.origin).to_text(True), dns.rdatatype.to_text(rd.rdtype), rd.to_text()) for name, _, rd in zone.iterate_rdatas()]
+    origin = zone.origin or dns.name.root
+    return [(name.derelativize(origin).to_text(True), dns.rdatatype.to_text(rd.rdtype), rd.to_text()) for name, _, rd in zone.iterate_rdatas()]
 
 
 @module(

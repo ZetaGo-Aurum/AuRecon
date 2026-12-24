@@ -682,7 +682,8 @@ def config_set(name: str, value: str | None) -> None:
     if cfg.problems:
         fail("; ".join(cfg.problems))
     if value is None:
-        value = click.prompt(full, hide_input=full.startswith("keys."), err=True)
+        # getpass would ignore a pipe and wait for the keyboard
+        value = click.prompt(full, hide_input=full.startswith("keys.") and sys.stdin.isatty(), err=True)
     try:
         cfg.set(full, value)
     except ConfigError as e:

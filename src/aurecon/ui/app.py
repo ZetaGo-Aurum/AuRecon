@@ -294,7 +294,10 @@ class Home(Screen[None]):
             return
         ref = str(table.coordinate_to_cell_key(table.cursor_coordinate).row_key.value)
         found = Store().load(ref)
-        if found and await self.app.push_screen_wait(Ask(tr("Delete scan"), f"{found.target}  {time.strftime('%Y-%m-%d %H:%M', time.localtime(found.started))}", tr("Delete"), tr("Keep"))):
+        if not found:
+            return
+        when = time.strftime("%Y-%m-%d %H:%M", time.localtime(found.started))
+        if await self.app.push_screen_wait(Ask(tr("Delete scan"), f"{found.target}  {when}", tr("Delete"), tr("Keep"))):
             Store().delete(ref)
             self.refresh_recent()
 
@@ -353,12 +356,12 @@ class Structure(Tree[Node]):
             wanted = [*wanted, Node(tr("… {count} more, press Enter", count=number(rest)), "more")]
         ids = [self.identity(n) for n in wanted]
         keep = set(ids)
-        for child in list(branch.children):
-            if not child.data or self.identity(child.data) not in keep:
-                child.remove()
+        for old in list(branch.children):
+            if not old.data or self.identity(old.data) not in keep:
+                old.remove()
         have = {self.identity(c.data): c for c in branch.children if c.data}
         for i, (name, n) in enumerate(zip(ids, wanted, strict=True)):
-            child = have.get(name)
+            child: TreeNode[Node] | None = have.get(name)
             if child is not None and (i >= len(branch.children) or branch.children[i] is not child):
                 child.remove()  # it moved; opened branches are reopened below
                 child = None
@@ -874,7 +877,7 @@ class AuReconApp(App[str]):
     TITLE = "AuRecon"
     CSS_PATH = "app.tcss"
     ENABLE_COMMAND_PALETTE = False
-    HORIZONTAL_BREAKPOINTS: ClassVar[list[tuple[int, str]]] = [(0, "-narrow"), (84, "-wide")]
+    HORIZONTAL_BREAKPOINTS = [(0, "-narrow"), (84, "-wide")]
     BINDINGS: ClassVar[list[BindingType]] = [Binding("ctrl+q", "quit", tr("Quit"), show=False, priority=True), Binding("ctrl+c", "quit", show=False)]
 
     def __init__(self, target: str = "", profile: str = "") -> None:

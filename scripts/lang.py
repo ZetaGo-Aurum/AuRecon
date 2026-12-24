@@ -47,7 +47,7 @@ def texts() -> dict[str, str]:
     out: dict[str, str] = {}
     wrong = []
     for path in [*sorted(SOURCE.rglob("*.py")), *sorted((ROOT / "packaging").glob("*.py"))]:
-        name = str(path.relative_to(SOURCE if path.is_relative_to(SOURCE) else ROOT))
+        name = path.relative_to(SOURCE if path.is_relative_to(SOURCE) else ROOT).as_posix()
         if name == "core/i18n.py":
             out["AuRecon also speaks English: {how}"] = name
             continue

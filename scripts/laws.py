@@ -134,7 +134,7 @@ def main(args: list[str]) -> int:
         return asyncio.run(check(args[1:]))
     PAGE.parent.mkdir(exist_ok=True)
     PAGE.write_text(document(), "utf-8")
-    print(f"{PAGE.relative_to(ROOT)}: {len(laws.all_laws())} laws")
+    print(f"{PAGE.relative_to(ROOT).as_posix()}: {len(laws.all_laws())} laws")
     return 0
 
 
