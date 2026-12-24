@@ -23,11 +23,15 @@
 
 ## Behind a login
 
-Give AuRecon the session of your browser. It never sends the header to another host.
+Give AuRecon the session of your browser:
 
 ```
 aurecon https://app.example.com -H 'Cookie: session=...' --exclude /logout
 ```
+
+Cookies, tokens and keys go to the host you name and to no other, over plain HTTP only
+when you write `http://` yourself. Other headers, such as the `X-Bug-Bounty` some programs
+ask for, go to every host in scope.
 
 Links that look like “log out” or “delete” are left alone anyway.
 
@@ -38,6 +42,11 @@ aurecon example.com --include example.net --exclude shop.example.com --exclude '
 ```
 
 Anything outside the target's own domain is listed but never visited, unless you include it.
+
+`--exclude` takes hosts with everything below them, paths, and networks such as
+`10.0.0.0/28`. Names that lead into a private network are listed but not visited either:
+from where you are, they may mean your own router. If you scan from inside, add them with
+`--include`.
 
 ## Slower or faster
 

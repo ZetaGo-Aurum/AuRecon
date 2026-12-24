@@ -9,6 +9,8 @@ aurecon config unset proxy
 aurecon config path                     # مكان الملف
 ```
 
+يمكن أن يعمل الوكيل ببروتوكول HTTP أو SOCKS5، مثل Tor (`socks5://127.0.0.1:9050`) أو `ssh -D`. وهو ينقل طلبات الويب وTLS؛ أما DNS وفحص المنافذ فيخرجان مباشرة، فالوكيل وحده لا يخفيك.
+
 يمكن أن يأتي كل إعداد من متغيرات البيئة أيضًا، وهذا مفيد في الحاويات:
 `AURECON_SCAN_PROFILE=quick aurecon example.com`.
 

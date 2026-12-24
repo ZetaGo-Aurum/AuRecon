@@ -80,7 +80,7 @@ def capabilities(text: str) -> dict[str, Any]:
     rsn: set[str] | None = None
     wpa: set[str] | None = None
     ciphers: list[str] = []
-    flags = re.findall(r"\[([^\]]*)\]", text)
+    flags = re.findall(r"\[([^\[\]]*)\]", text)
     transition = False
     for flag in flags:
         protocol, _, rest = flag.partition("-")
@@ -257,7 +257,7 @@ def netsh(text: str) -> list[Event]:
             out[-1]["signal"] = (number(value) or 0) // 2 - 100
         elif value.startswith("802.11"):
             out[-1]["generation"], after_radio = GENERATIONS.get(value, ""), True
-        elif after_radio and value.isdigit():
+        elif after_radio and value.isdecimal():
             out[-1] |= {"channel": int(value), "band": "2.4" if int(value) <= 14 else "5"}
             after_radio = False
     return out

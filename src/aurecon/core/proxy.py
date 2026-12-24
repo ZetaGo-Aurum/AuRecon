@@ -6,9 +6,10 @@ from __future__ import annotations
 import ipaddress
 import os
 import urllib.request
-from urllib.parse import urlsplit
 
 import httpx
+
+from aurecon.core.loose import proxy_url, split
 
 
 def bypasses(rule: str, host: str) -> bool:
@@ -30,18 +31,19 @@ class Proxies:
         self.own = own
         self.found = {} if own else urllib.request.getproxies()
         self.exceptions = "" if own else self.found.get("no") or os.environ.get("NO_PROXY") or os.environ.get("no_proxy") or ""
+        self.broken = next((p for p in (own, *map(self.found.get, ("http", "https", "all"))) if p and not proxy_url(p)), "")
 
     def for_url(self, url: str) -> str:
         if self.own:
-            return self.own
-        parts = urlsplit(url)
+            return proxy_url(self.own) or self.own
+        parts = split(url)
         host = (parts.hostname or "").lower()
         proxy = self.found.get(parts.scheme) or self.found.get("all") or ""
         if not proxy or any(bypasses(rule, host) for rule in self.exceptions.split(",")):
             return ""
         if not self.exceptions and urllib.request.proxy_bypass(host):  # macOS and Windows system settings
             return ""
-        return proxy if "://" in proxy else f"http://{proxy}"
+        return proxy_url(proxy) or proxy  # a broken one fails; going without it would show who asks
 
 
 class ProxyTransport(httpx.AsyncBaseTransport):
@@ -56,7 +58,10 @@ class ProxyTransport(httpx.AsyncBaseTransport):
         # The Host header names the real host when the URL was pinned to an address.
         proxy = self.proxies.for_url(str(request.url))
         if proxy not in self.lanes:
-            self.lanes[proxy] = httpx.AsyncHTTPTransport(proxy=proxy or None, trust_env=False, **self.options)  # type: ignore[arg-type]
+            try:
+                self.lanes[proxy] = httpx.AsyncHTTPTransport(proxy=proxy or None, trust_env=False, **self.options)  # type: ignore[arg-type]
+            except (ValueError, httpx.InvalidURL) as e:
+                raise httpx.ProxyError(str(e), request=request) from None
         return await self.lanes[proxy].handle_async_request(request)
 
     async def aclose(self) -> None:

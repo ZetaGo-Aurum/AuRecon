@@ -16,10 +16,11 @@ import secrets
 from collections import Counter, defaultdict
 from collections.abc import Iterable
 from typing import Any
-from urllib.parse import unquote, urljoin, urlsplit
+from urllib.parse import unquote
 
 from aurecon.core.http import Response
 from aurecon.core.i18n import T, tr
+from aurecon.core.loose import digits, join, listed, mapping, split
 from aurecon.core.models import Asset, Contact, Severity
 from aurecon.core.paths import cache_dir, package_data
 from aurecon.core.registry import module
@@ -175,10 +176,10 @@ class Digger:
             if not missing.is_missing(r):
                 hits.append(r)
         # Many answers of exactly the same shape are one rule of the server, not many pages.
-        shapes = Counter((r.status, r.words, r.lines) if r.status < 300 or r.status >= 400 else (r.status, urlsplit(urljoin(r.url, r.location)).path) for r in hits)
+        shapes = Counter((r.status, r.words, r.lines) if r.status < 300 or r.status >= 400 else (r.status, split(join(r.url, r.location)).path) for r in hits)
         below: list[str] = []
         for r in sorted(hits, key=lambda r: r.url):
-            shape = (r.status, r.words, r.lines) if r.status < 300 or r.status >= 400 else (r.status, urlsplit(urljoin(r.url, r.location)).path)
+            shape = (r.status, r.words, r.lines) if r.status < 300 or r.status >= 400 else (r.status, split(join(r.url, r.location)).path)
             if shapes[shape] > (12 if r.status == 200 else 6):
                 continue
             self._record(r, below)
@@ -188,9 +189,9 @@ class Digger:
 
     def _record(self, r: Response, below: list[str]) -> None:
         ctx = self.ctx
-        target = urljoin(r.url, r.location) if r.location else ""
+        target = join(r.url, r.location) if r.location else ""
         folder = r.url if r.url.endswith("/") else f"{r.url}/"
-        is_folder = bool(target) and urlsplit(target).path == urlsplit(folder).path
+        is_folder = bool(target) and split(target).path == split(folder).path
         known = ctx.result.get("url", r.url)
         ctx.add(
             "url", r.url, self.site, source="guess", status=r.status, length=r.length, title=r.title, type=r.ctype,
@@ -212,7 +213,7 @@ def parents(ctx: Context, site: Asset) -> list[str]:
     out: dict[str, None] = {}
     for asset in (*ctx.result.of("url"), *ctx.result.of("script"), *ctx.result.of("document")):
         if asset.value.startswith(root):
-            parts = urlsplit(asset.value).path.split("/")[1:-1]
+            parts = split(asset.value).path.split("/")[1:-1]
             for i in range(1, min(len(parts), 6) + 1):
                 out[root + "/".join(parts[:i]) + "/"] = None
     return list(out)
@@ -224,7 +225,7 @@ async def listings(ctx: Context, site: Asset, folders: list[str]) -> None:
     async for r in ctx.engine.fetch(ctx.http, todo, body=200_000, retries=0):
         if r.status != 200 or not LISTING.search(r.text[:20_000]):
             continue
-        links = [urljoin(r.url, h) for h in re.findall(r"<a[^>]+href=[\"']?([^\"'>\s]+)", r.text, re.IGNORECASE)]
+        links = [join(r.url, h) for h in re.findall(r"<a[^<>]{1,400}href=[\"']?([^\"'>\s]{1,2000})", r.text, re.IGNORECASE)]
         inside = [u for u in dict.fromkeys(links) if u.startswith(r.url) and u != r.url and "?" not in u]
         page = ctx.add("url", r.url, site, source="listing", status=200, title=r.title, folder=True, files=len(inside))
         ctx.find("directory-listing", page, ", ".join(unquote(u[len(r.url) :]) for u in inside[:15]))
@@ -301,9 +302,8 @@ def exposures() -> tuple[list[Rule], dict[str, list[str]]]:
 def size_of(r: Response) -> int:
     """The size of the whole file, even when only its first bytes were read."""
     if m := re.search(r"/(\d+)\s*$", r.header("content-range")):
-        return int(m.group(1))
-    length = r.header("content-length")
-    return int(length) if length.isdigit() and r.status == 200 else r.length
+        return digits(m.group(1))
+    return (digits(r.header("content-length")) if r.status == 200 else 0) or r.length
 
 
 MAGIC = (
@@ -325,7 +325,7 @@ def what_is(body: bytes) -> str:
 # Files that are rarely meant for visitors: data dumps, editor copies, and archives named like a backup.
 LEFTOVER = re.compile(
     r"\.(?:sql|sqlite3?|db|mdb|dump|bak|old|orig|save|swp)(?:\.(?:gz|zip|bz2|xz))?$|"
-    r"(?:backup|cadangan|bak|dump|old|lama|source|src|situs|web(?:site)?|www|htdocs|public_html|database|db)[\w.\-]*\.(?:zip|rar|7z|tar|t?gz|tar\.gz|bz2|xz)$",
+    r"(?:backup|cadangan|bak|dump|old|lama|source|src|situs|web(?:site)?|www|htdocs|public_html|database|db)[\w.\-]{0,60}\.(?:zip|rar|7z|tar|t?gz|tar\.gz|bz2|xz)$",
     re.IGNORECASE,
 )
 
@@ -350,7 +350,7 @@ class Inspector:
 
     async def rules(self, site: Asset, bases: list[str]) -> None:
         ctx = self.ctx
-        host = urlsplit(site.value).hostname or ""
+        host = split(site.value).hostname or ""
         table: dict[str, list[Rule]] = defaultdict(list)
         guard = f"{site.value}/{token()}"
         for rule in exposures()[0]:
@@ -381,15 +381,15 @@ class Inspector:
         facts: dict[str, Any] = {"size": human_bytes(size_of(r)), **rule.vars}
         evidence = ", ".join([r.url, *dict.fromkeys(others)][:6])
         if rule.keys:
-            keys = re.findall(r"(?m)^\s*(?:export )?([A-Z][A-Z0-9_]{2,60})\s*=", r.text)
+            keys = re.findall(r"(?m)^[ \t]*(?:export )?([A-Z][A-Z0-9_]{2,60})[ \t]*=", r.text)
             facts["keys"] = ", ".join(list(dict.fromkeys(keys))[:12])
         elif rule.show and (m := rule.show.search(r.text)):
-            evidence += f" ({re.sub(r'//[^/@]+@', '//***@', m.group(1))})"
+            evidence += f" ({re.sub(r'//[^/@]{1,300}@', '//***@', m.group(1))})"
         ctx.find(rule.find, page, evidence, severity=rule.severity, confidence=rule.confidence, **facts)
 
     async def backups(self, site: Asset) -> None:
         ctx = self.ctx
-        host, spec = urlsplit(site.value).hostname or "", exposures()[1]
+        host, spec = split(site.value).hostname or "", exposures()[1]
         names, databases = expand(spec["names"], host), expand(spec["databases"], host)
         if ctx.profile.level < 3:
             names, databases = names[:14], databases[:10]
@@ -417,7 +417,7 @@ class Inspector:
         """Reads the first bytes of each address and reports what is really a dump, an archive or source code."""
         ctx = self.ctx
         candidates = []
-        async for r in ctx.engine.fetch(ctx.http, shuffled(urls), max_body=4096, retries=0, headers={**ctx.http.extra, "range": "bytes=0-4095"}):
+        async for r in ctx.engine.fetch(ctx.http, shuffled(urls), max_body=4096, retries=0, headers={"range": "bytes=0-4095"}):
             self._tick()
             if r.status in (200, 206) and "html" not in r.ctype and r.length > 0:
                 candidates.append(r.url)
@@ -442,9 +442,8 @@ class Inspector:
         if "WordPress" not in technologies(site):
             return
         r = await ctx.http.get(f"{site.value}/wp-json/wp/v2/users?per_page=100")
-        people = r.json() if r.status == 200 else None
-        names = [str(p.get("slug", "")) for p in people if isinstance(p, dict)] if isinstance(people, list) else []
-        names = [n for n in names if n]
+        people = [mapping(p) for p in listed(r.json())] if r.status == 200 else []
+        names = [n for p in people if (n := str(p.get("slug") or ""))]
         if names:
             ctx.find("exposed-info", site, ", ".join(names[:30]), name=tr("WordPress user list"))
             for n in names:
@@ -467,7 +466,7 @@ async def exposure(ctx: Context) -> None:
 
     async def one(site: Asset) -> None:
         async with gate:
-            landing = urlsplit(str(site.data.get("landing") or site.value)).path.rsplit("/", 1)[0].rstrip("/")
+            landing = split(str(site.data.get("landing") or site.value)).path.rsplit("/", 1)[0].rstrip("/")
             bases = [site.value, f"{site.value}{landing}"] if landing and landing.count("/") <= 3 else [site.value]
             await inspector.rules(site, bases)
             await inspector.backups(site)

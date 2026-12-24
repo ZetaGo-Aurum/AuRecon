@@ -21,6 +21,7 @@ from aurecon import REPO
 from aurecon.core.config import Config
 from aurecon.core.i18n import LANGUAGES, language, tr
 from aurecon.core.models import ScanResult
+from aurecon.core.text import to_json
 from aurecon.report.tree import build
 from aurecon.report.view import details, subject, view
 
@@ -44,8 +45,7 @@ def _hash(text: str) -> str:
 
 def _json(data: Any) -> str:
     """For a script element: `<` never appears, so the data cannot end it."""
-    text = json.dumps(data, ensure_ascii=False, separators=(",", ":"), default=str)
-    return text.replace("<", "\\u003c").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
+    return to_json(data, separators=(",", ":")).replace("<", "\\u003c")
 
 
 @cache

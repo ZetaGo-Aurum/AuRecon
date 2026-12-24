@@ -15,11 +15,12 @@ import re
 import shutil
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qsl, unquote, urljoin, urlsplit
+from urllib.parse import parse_qsl, unquote
 
 from aurecon.core.aio import Crew
 from aurecon.core.http import Response
 from aurecon.core.i18n import T, tr
+from aurecon.core.loose import digits, join, listed, mapping, parse, split
 from aurecon.core.models import Asset, Contact, Severity
 from aurecon.core.paths import package_data
 from aurecon.core.registry import module
@@ -34,7 +35,7 @@ METHODS = {"get": "GET", "post": "POST", "put": "PUT", "patch": "PATCH", "delete
 NOISE = re.compile(
     r"^/?(?:application|text|image|audio|video|font|multipart|model)/[\w.+-]+$|^/?[MDYHhmsAa]{1,4}(?:/[MDYHhmsAa]{1,4})+$|^//|^/[^\w]*$|"
     r"node_modules/|^\./(?:locale|src|lib)/|^/(?:div|span|p|a|b|i|li|ul|td|tr|table|script|style|svg|g|br|body|html|head|h[1-6]|strong|em)$|"
-    r"^/[gimsuy]{1,4}$|^/\w{1,2}$|^/(?:\d+/?)+$|^/?\.?(?:\$?\{[^}]*\}/?)+$|,$|\$\{?$|^/\.\*|\\",
+    r"^/[gimsuy]{1,4}$|^/\w{1,2}$|^/\d[\d/]*$|^/?\.?(?:\$?\{[^}]*\}/?)+$|,$|\$\{?$|^/\.\*|\\",
     re.IGNORECASE,
 )
 STANDARD = re.compile(
@@ -42,8 +43,8 @@ STANDARD = re.compile(
     r"angular\.(?:io|dev|love)|g\.co/ng|vuejs\.org|nextjs\.org|github\.com/|developer\.mozilla|mui\.com|bit\.ly|jquery\.(?:com|org)|getbootstrap|npms?\.io|errors\.)",
     re.IGNORECASE,
 )
-PLACEHOLDER = re.compile(r"\$\{[^}]*\}|\{\{[^}]*\}\}|\{[\w.]+\}|:[A-Za-z_]\w*(?=/|$)|%7B\w+%7D", re.IGNORECASE)
-WORDLIKE = re.compile(r"^[A-Za-z][a-z]*(?:[ _-][A-Za-z]?[a-z]*)*[.!?]?$")
+PLACEHOLDER = re.compile(r"\$\{[^{}]*\}|\{\{[^{}]*\}\}|\{[\w.]+\}|:[A-Za-z_]\w*(?=/|$)|%7B\w{1,60}%7D", re.IGNORECASE)
+WORDLIKE = re.compile(r"^[A-Za-z][a-z]*(?:[ _-][A-Z]?[a-z]*)*[.!?]?$")
 FAKE = re.compile(r"your|example|change.?me|xxxx|1234567|password|placeholder|required|invalid|undefined|test(?:ing)?key|dummy|sample|insert|\*\*\*|\.\.\.", re.IGNORECASE)
 BUCKETS = (
     ("Amazon S3", re.compile(r"(?:https?:)?//([a-z0-9][a-z0-9.\-]{1,61}[a-z0-9])\.s3(?:[.\-][a-z0-9\-]+)?\.amazonaws\.com", re.IGNORECASE)),
@@ -68,9 +69,8 @@ def claims(token: str) -> dict[str, Any]:
     """The readable middle part of a JWT."""
     part = token.split(".")[1]
     try:
-        data = json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)))
-        return data if isinstance(data, dict) else {}
-    except (ValueError, IndexError):
+        return mapping(parse(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4))))
+    except ValueError:
         return {}
 
 
@@ -173,17 +173,17 @@ class Miner:
                 self._endpoint(site, f"{site}{route}" if "#" not in route else route, url, "route", "")
             return
         if kind == "chunk":
-            full = normal(urljoin(url if value.startswith(".") else f"{site}/", value.lstrip("/") if not value.startswith(".") else value))
+            full = normal(join(url if value.startswith(".") else f"{site}/", value.lstrip("/") if not value.startswith(".") else value))
             if full and ctx.scope.url(full):
                 more.add((full, site))
                 # Bundlers write chunk names relative to the bundle's own folder.
                 if "/" not in value.lstrip("./"):
-                    more.add((normal(urljoin(url, value)), site))
+                    more.add((normal(join(url, value)), site))
             return
         if kind in ("url", "socket"):
             if STANDARD.search(value):
                 return
-            host = urlsplit(value.replace("${", "{")).hostname or "" if value.count("[") == value.count("]") else ""
+            host = split(value.replace("${", "{")).hostname or ""
             if not host or not re.fullmatch(r"[a-z0-9.\-]+\.[a-z]{2,24}|\d+(?:\.\d+){3}", host):
                 return
             if ctx.scope.host(host):
@@ -213,7 +213,7 @@ class Miner:
     def _endpoint(self, site: str, raw: str, script: str, via: str, method: str) -> None:
         ctx = self.ctx
         value = tidy(raw)
-        path = urlsplit(value.replace("{}", "0")).path if "[" not in value else ""
+        path = split(value.replace("{}", "0")).path
         if STATIC.search(path) or path.endswith((".js", ".mjs", ".map", ".css", ".html.twig", ".tsx", ".jsx", ".vue", ".ts")) or len(value) > 400:
             return
         before = len(ctx.result.assets)
@@ -223,7 +223,7 @@ class Miner:
             methods = asset.data.setdefault("methods", [])
             if method not in methods:
                 methods.append(method)
-        for name, _ in parse_qsl(urlsplit(value).query, keep_blank_values=True) if "[" not in value else ():
+        for name, _ in parse_qsl(split(value).query, keep_blank_values=True):
             if re.fullmatch(r"[\w.\[\]$-]{1,60}", name):
                 param = ctx.add("param", name, ctx.root)
                 urls = param.data.setdefault("urls", [])
@@ -263,7 +263,7 @@ class Miner:
         if not ref:
             if ctx.contact < Contact.ACTIVE:
                 return []
-            ref = urlsplit(r.final).path.rsplit("/", 1)[-1] + ".map"
+            ref = split(r.final).path.rsplit("/", 1)[-1] + ".map"
         if ref.startswith("data:"):
             try:
                 body = base64.b64decode(ref.partition("base64,")[2])
@@ -271,19 +271,16 @@ class Miner:
                 return []
             url = r.final
         else:
-            url = urljoin(r.final, ref)
+            url = join(r.final, ref)
             if not ctx.scope.url(url):
                 return []
             answer = await ctx.http.get(url, limit=30 << 20, timeout=30)
             if answer.status != 200 or "html" in answer.ctype:
                 return []
             body = answer.body
-        try:
-            data = json.loads(body.lstrip(b")]}'\n"))
-            sources = [str(s) for s in data["sources"]]
-        except (ValueError, KeyError, TypeError):
-            return []
-        contents = [c if isinstance(c, str) else "" for c in data.get("sourcesContent") or []]
+        data = mapping(parse(body.lstrip(b")]}'\n")))
+        sources = [str(s) for s in listed(data.get("sources"))]
+        contents = [c if isinstance(c, str) else "" for c in listed(data.get("sourcesContent"))]
         own = [i for i, s in enumerate(sources) if "node_modules" not in s and "webpack/" not in s]
         if any(contents):
             script = ctx.add("script", normal(r.url) or r.url, f"site:{site}", map=url, sources=[sources[i] for i in own][:500])
@@ -363,7 +360,7 @@ BY_NAME = {
 
 
 def number(version: str) -> tuple[int, ...]:
-    return tuple(int(x) for x in re.findall(r"\d+", version.split("-")[0])[:4])
+    return tuple(digits(x) for x in re.findall(r"\d+", version.split("-")[0])[:4])
 
 
 def _fixed_in(advisory: dict[str, Any], package: str, version: str) -> str:
@@ -397,7 +394,7 @@ async def advisories(ctx: Context) -> None:
     async def look(package: str, version: str, site: Asset, name: str) -> None:
         async with gate:
             r = await ctx.http.api("https://api.osv.dev/v1/query", method="POST", data={"version": version, "package": {"name": package, "ecosystem": "npm"}}, timeout=15, retries=1)
-        found = (r.json() or {}).get("vulns", []) if r.status == 200 else None
+        found = listed(mapping(r.json()).get("vulns")) if r.status == 200 else None
         if found is None:
             known = [x for x in rules()["offline"].get(package, ()) if number(version) < number(x[0])]
             if known:
@@ -433,9 +430,7 @@ def path_words(ctx: Context) -> list[str]:
     for kind in ("url", "endpoint", "form"):
         for asset in ctx.result.of(kind):
             value = asset.value.split(" ", 1)[-1]
-            if "[" in value:
-                continue
-            for part in unquote(urlsplit(value).path).split("/")[:4]:
+            for part in unquote(split(value).path).split("/")[:4]:
                 if re.fullmatch(r"[A-Za-z][\w-]{1,30}", part):
                     words[part] = None
     return list(words)

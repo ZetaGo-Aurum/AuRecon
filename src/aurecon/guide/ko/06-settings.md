@@ -9,6 +9,8 @@ aurecon config unset proxy
 aurecon config path                     # 파일이 있는 곳
 ```
 
+프록시는 HTTP나 SOCKS5를 쓸 수 있습니다. 예를 들어 Tor(`socks5://127.0.0.1:9050`)나 `ssh -D`입니다. 프록시는 웹 요청과 TLS를 전달하고 DNS와 포트 스캔은 직접 나가므로, 프록시만으로는 신원이 숨겨지지 않습니다.
+
 모든 설정은 환경 변수로도 줄 수 있어 컨테이너에서 편리합니다:
 `AURECON_SCAN_PROFILE=quick aurecon example.com`.
 

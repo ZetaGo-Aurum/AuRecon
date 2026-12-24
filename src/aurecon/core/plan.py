@@ -18,6 +18,7 @@ from aurecon.core.models import Contact
 from aurecon.core.profiles import PROFILES, Profile
 from aurecon.core.registry import Module, load, select
 from aurecon.core.scan import Scan
+from aurecon.core.scope import guest, place
 from aurecon.core.targets import Target, TargetError, detect
 
 KINDS: dict[str, T] = {
@@ -99,7 +100,7 @@ def as_kind(text: str, kind: str) -> Target:
         return Target(kind, "local")
     if kind == "user":
         found = detect("@" + text.lstrip("@"))
-    elif kind == "asn" and text.isdigit():
+    elif kind == "asn" and text.isdecimal():
         found = detect(f"AS{text}")
     elif kind == "file":
         from pathlib import Path
@@ -109,7 +110,7 @@ def as_kind(text: str, kind: str) -> Target:
             raise TargetError(tr("no such file: {file}", file=text))
         return Target("file", str(path))
     elif kind == "phone":
-        digits = "".join(c for c in text if c.isdigit() or c == "+")
+        digits = "".join(c for c in text if c.isdecimal() or c == "+")
         found = Target("phone", digits) if len(digits.strip("+")) >= 5 else detect(text)
     else:
         found = detect(text)
@@ -132,19 +133,21 @@ def read_options(o: Mapping[str, Any]) -> dict[str, Any]:
         headers[key.strip()] = value.strip()
     if headers:
         out["headers"] = headers
-    for name in ("include", "exclude"):
-        if o.get(name):
-            out[name] = list(o[name])
+    for name, read in (("include", guest), ("exclude", place)):
+        if items := [item.strip() for item in o.get(name) or () if item.strip()]:
+            for item in items:
+                read(item)  # refuses what it does not understand
+            out[name] = items
     if ports := (o.get("ports") or "").strip().lower():
         if ports.startswith("top"):
-            if not ports[3:].isdigit():
+            if not ports[3:].isdecimal():
                 raise TargetError(tr("'{ports}': write top100, top1000 ...", ports=ports))
             out["ports"] = int(ports[3:])
         else:
             chosen = "1-65535" if ports == "all" else ports.replace(" ", "")
             for part in chosen.split(","):
                 low, _, high = part.partition("-")
-                if not low.isdigit() or not (high or low).isdigit() or not 0 < int(low) <= int(high or low) <= 65535:
+                if not low.isdecimal() or not (high or low).isdecimal() or not 0 < int(low) <= int(high or low) <= 65535:
                     raise TargetError(tr("'{part}' is not a port", part=part))
             out["port_list"] = chosen
     return out

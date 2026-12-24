@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import binascii
+import ipaddress
 import re
 from datetime import datetime, timezone
 from typing import Any
@@ -20,6 +21,7 @@ import dns.zone
 from aurecon.core import der
 from aurecon.core.aio import TIMEOUTS
 from aurecon.core.i18n import T, tr
+from aurecon.core.loose import digits, listed, mapping
 from aurecon.core.models import Asset, Contact, Severity
 from aurecon.core.registry import module
 from aurecon.core.scan import Context
@@ -173,6 +175,7 @@ async def records(ctx: Context) -> None:
     )
     for ip in a + aaaa:
         ctx.add("ip", ip, ctx.root, name=host)
+        ctx.scope.inside |= not ipaddress.ip_address(ip).is_global
     for kind, values in (("SOA", soa), ("TXT", txt), ("CAA", caa), ("DS", ds)):
         for value in values:
             ctx.add("record", f"{kind} {value}", ctx.root, type=kind)
@@ -207,7 +210,7 @@ async def _mail(ctx: Context, host: str, apex: str, mx: list[str], txt: list[str
         priority, _, name = value.partition(" ")
         name = name.rstrip(".").lower()
         if name:  # "0 ." means: this domain receives no mail
-            ctx.add("mailserver", name, domain, priority=int(priority) if priority.isdigit() else 0, provider=provider(name))
+            ctx.add("mailserver", name, domain, priority=digits(priority), provider=provider(name))
             if who := provider(name):
                 ctx.add("tech", who, domain, category="mail", evidence=f"MX {name}")
 
@@ -275,27 +278,27 @@ def _date(text: str) -> datetime | None:
 
 def read_rdap(raw: dict[str, Any]) -> dict[str, Any]:
     """The useful part of an RDAP answer, for domains and for networks."""
-    out: dict[str, Any] = {"status": raw.get("status", [])}
-    for event in raw.get("events", ()):
-        if name := {"registration": "created", "expiration": "expires", "last changed": "updated"}.get(event.get("eventAction")):
+    out: dict[str, Any] = {"status": listed(raw.get("status"))}
+    for event in map(mapping, listed(raw.get("events"))):
+        if name := {"registration": "created", "expiration": "expires", "last changed": "updated"}.get(str(event.get("eventAction"))):
             out[name] = str(event.get("eventDate", ""))[:19]
 
-    def walk(entities: list[dict[str, Any]]) -> None:
-        for e in entities:
+    def walk(entities: Any) -> None:
+        for e in map(mapping, listed(entities)):
             card: dict[str, str] = {}
-            for item in (e.get("vcardArray") or [None, []])[1]:
+            for item in map(listed, listed([*listed(e.get("vcardArray")), None, None][1])):
                 if len(item) > 3 and isinstance(item[3], str) and item[3]:
-                    card.setdefault(item[0], item[3])
-            for role in e.get("roles", ()):
+                    card.setdefault(str(item[0]), item[3])
+            for role in listed(e.get("roles")):
                 if role == "registrar" and card.get("fn"):
                     out.setdefault("registrar", card["fn"])
                 elif role in ("registrant", "administrative") and (card.get("org") or card.get("fn")):
                     out.setdefault("owner", card.get("org") or card.get("fn"))
                 elif role == "abuse" and card.get("email"):
                     out.setdefault("abuse", card["email"])
-            walk(e.get("entities") or [])
+            walk(e.get("entities"))
 
-    walk(raw.get("entities") or [])
+    walk(raw.get("entities"))
     return {k: v for k, v in out.items() if v}
 
 
@@ -310,9 +313,9 @@ def read_whois(text: str) -> dict[str, Any]:
     }
     out: dict[str, Any] = {}
     for name, pattern in fields.items():
-        if m := re.search(rf"(?im)^\s*{pattern}\s*:\s*(\S.*?)\s*$", text):
-            out[name] = m.group(1)
-    if status := re.findall(r"(?im)^\s*(?:Domain )?Status\s*:\s*(\S+)", text):
+        if m := re.search(rf"(?im)^[ \t]*{pattern}[ \t]*:[ \t]*(\S.{{0,300}})", text):
+            out[name] = m.group(1).strip()
+    if status := re.findall(r"(?im)^[ \t]*(?:Domain )?Status[ \t]*:[ \t]*(\S+)", text):
         out["status"] = list(dict.fromkeys(status))[:10]
     return out
 
@@ -332,8 +335,7 @@ async def whois(server: str, question: str) -> str:
 
 async def registration(ctx: Context, domain: str) -> dict[str, Any]:
     r = await ctx.http.api(f"https://rdap.org/domain/{domain}", headers={"accept": "application/rdap+json"}, timeout=15, retries=1)
-    raw = r.json() if r.status == 200 else None
-    if isinstance(raw, dict):
+    if r.status == 200 and (raw := mapping(r.json())):
         return read_rdap(raw) | {"source": "RDAP"}
     # Several country registries still speak only the protocol from 1982.
     tld = domain.rsplit(".", 1)[-1]
@@ -341,7 +343,7 @@ async def registration(ctx: Context, domain: str) -> dict[str, Any]:
     if not refer:
         return {}
     text = await whois(refer.group(1), domain)
-    more = re.search(r"(?im)^\s*Registrar WHOIS Server:\s*(?:\w+://)?([\w.-]+)", text)
+    more = re.search(r"(?im)^[ \t]*Registrar WHOIS Server:[ \t]*(?:https?://)?([\w.-]+)", text)
     out = read_whois(text)
     if more and more.group(1).lower() != refer.group(1).lower():
         out = {**read_whois(await whois(more.group(1), domain)), **out}
@@ -389,7 +391,7 @@ def _transfer(domain: str, ip: str) -> list[tuple[str, str, str]]:
 async def transfer(ctx: Context) -> None:
     domain = registrable(ctx.target)
     for server in ctx.result.of("nameserver"):
-        for ip in server.data.get("ips", [])[:1]:
+        for ip in [ip for ip in server.data.get("ips", []) if not ctx.scope.banned(server.value) and not ctx.scope.banned(ip)][:1]:
             try:
                 rows = await asyncio.to_thread(_transfer, domain, ip)
             except (dns.exception.DNSException, OSError, EOFError, ValueError):

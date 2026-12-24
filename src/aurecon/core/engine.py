@@ -8,12 +8,14 @@ The engine is optional. Without it the same commands run in pure Python
 from __future__ import annotations
 
 import asyncio
+import contextlib
+import itertools
 import json
 import os
 import shutil
 import subprocess
 import sys
-from collections.abc import AsyncIterable, AsyncIterator, Iterable
+from collections.abc import AsyncGenerator, AsyncIterable, AsyncIterator, Iterable
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +25,7 @@ from aurecon.core.http import Http, Response
 PROTOCOL = 1
 BINARY = "aurecon-engine.exe" if os.name == "nt" else "aurecon-engine"
 Event = dict[str, Any]
+HIDDEN = ("proxy_http", "proxy_https")  # may hold a password, and everybody on the machine can read a command line
 
 
 class EngineError(RuntimeError):
@@ -84,7 +87,7 @@ class Engine:
     def _argv(options: dict[str, Any]) -> list[str]:
         argv = []
         for key, value in options.items():
-            if value is None or value is False or value == "":
+            if value is None or value is False or value == "" or key in HIDDEN:
                 continue
             name = key.replace("_", "-")
             if value is True:
@@ -97,7 +100,7 @@ class Engine:
                 argv.append(f"--{name}={value}")
         return argv
 
-    async def run(self, command: str, options: dict[str, Any] | None = None, lines: Iterable[str] | AsyncIterable[str] = ()) -> AsyncIterator[Event]:
+    async def run(self, command: str, options: dict[str, Any] | None = None, lines: Iterable[str] | AsyncIterable[str] = ()) -> AsyncGenerator[Event, None]:
         """Runs one engine command and yields its events, `end` included."""
         if not self.supports(command):
             from aurecon.core import fallback
@@ -112,6 +115,7 @@ class Engine:
             stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
+            env={**os.environ, **{f"AURECON_{k.upper()}": str(v) for k, v in (options or {}).items() if k in HIDDEN and v}},
             limit=64 << 20,
         )
         assert process.stdin and process.stdout and process.stderr
@@ -121,22 +125,22 @@ class Engine:
             try:
                 if isinstance(lines, AsyncIterable):
                     async for line in lines:
-                        process.stdin.write(f"{line}\n".encode())
+                        process.stdin.write(packed(line))
                         await process.stdin.drain()
                 else:
                     batch = []
                     for line in lines:
                         batch.append(line)
                         if len(batch) == 512:
-                            process.stdin.write(("\n".join(batch) + "\n").encode())
+                            process.stdin.write(packed(*batch))
                             batch.clear()
                             await process.stdin.drain()
-                    if batch:
-                        process.stdin.write(("\n".join(batch) + "\n").encode())
+                    process.stdin.write(packed(*batch))
                     await process.stdin.drain()
-                process.stdin.close()
             except (BrokenPipeError, ConnectionResetError):
                 pass
+            finally:
+                process.stdin.close()  # otherwise the engine waits for more
 
         feeder = asyncio.ensure_future(feed())
         errors = asyncio.ensure_future(process.stderr.read())
@@ -166,9 +170,13 @@ class Engine:
     async def collect(self, command: str, options: dict[str, Any] | None = None, lines: Iterable[str] = ()) -> list[Event]:
         return [e async for e in self.run(command, options, lines)]
 
-    async def fetch(self, http: Http, urls: Iterable[str | Event] | AsyncIterable[str], **options: Any) -> AsyncIterator[Response]:
-        """Bulk HTTP with the same scope, identity, proxy and speed rules as `Http`."""
-        rps = http.cfg.get("scan.rps")
+    async def fetch(
+        self, http: Http, urls: Iterable[str] | AsyncIterable[str], *, follow: int = 0, headers: dict[str, str] | None = None, **options: Any
+    ) -> AsyncIterator[Response]:
+        """Bulk HTTP with the same scope, identity, proxy and speed rules as `Http`.
+
+        Addresses outside the scope are left out. The engine knows nothing about scopes
+        and sessions: it sends one request per job, and redirects come back here first."""
         proxies = {scheme: http.proxies.for_url(f"{scheme}://aurecon.invalid/") for scheme in ("http", "https")}
         # The engine resolves names with the system and speaks to plain HTTP proxies only.
         native = self.native and not (http.dns and http.dns.distrust_system)
@@ -176,38 +184,71 @@ class Engine:
         base: dict[str, Any] = {
             "concurrency": http.concurrency,
             "per_host": max(2, min(http.concurrency, 20)),
-            "rps": rps or None,
+            "rps": http.cfg.get("scan.rps") or None,
             "timeout": int(http.timeout * 1000),
             "agent": http.agent,
-            "headers": http.extra or None,
-            "scope": http.scope.hosts() if http.scope else None,
             "proxy_http": proxies["http"],
             "proxy_https": proxies["https"],
             "no_proxy": http.proxies.exceptions,
+            **options,
         }
-        base.update(options)
+        trips: dict[int, Response] = {}  # jobs without a final answer; `chain` holds the redirects so far
+        hops: asyncio.Queue[str] = asyncio.Queue()
+        numbers = itertools.count()
 
-        def job(item: str | Event) -> str:
-            return item if isinstance(item, str) else json.dumps(item)
+        def job(number: int, url: str) -> str:
+            return json.dumps({"id": number, "url": url, "headers": {**http.own(url), **(headers or {})}}, ensure_ascii=False)
 
         async def jobs() -> AsyncIterator[str]:
-            if isinstance(urls, AsyncIterable):
-                async for item in urls:
-                    yield job(item)
-            else:
-                for one in urls:
-                    yield job(one)
+            async for url in each(urls):
+                if http.scope is None or http.scope.url(url):
+                    number = next(numbers)
+                    trips[number] = Response(url=url)
+                    yield job(number, url)
+                while not hops.empty():
+                    if line := hops.get_nowait():
+                        yield line
+            while trips and follow:  # an open job may still turn into a redirect
+                if line := await hops.get():
+                    yield line
 
         if native:
-            async for event in self.run("http", base, jobs()):
-                if event["t"] == "http":
-                    http.sent += 1
-                    yield Response.from_event(event)
+            events = self.run("http", base, jobs())
         else:
             from aurecon.core import fallback
 
-            async for event in fallback.http(base, jobs(), http):
-                yield Response.from_event(event)
+            events = fallback.http(base, jobs(), http)
+        async with contextlib.aclosing(events):
+            async for event in events:
+                if event["t"] != "http":
+                    continue
+                http.sent += native
+                r, number = Response.from_event(event), event["id"]
+                trip = trips[number]
+                trip.ms = round(trip.ms + r.ms, 1)
+                if len(trip.chain) < follow and (target := http.next_hop(r)):
+                    trip.chain.append((r.final, r.status))
+                    hops.put_nowait(job(number, target))
+                    continue
+                del trips[number]
+                if not trips:
+                    hops.put_nowait("")  # nothing left to wait for
+                r.url, r.chain, r.ms = trip.url, trip.chain, trip.ms
+                yield r
+
+
+def packed(*lines: str) -> bytes:
+    """Lines for the engine. A page may hold half characters, which UTF-8 cannot carry."""
+    return "".join(f"{line}\n" for line in lines).encode("utf-8", "replace")
+
+
+async def each(items: Iterable[str] | AsyncIterable[str]) -> AsyncIterator[str]:
+    if isinstance(items, AsyncIterable):
+        async for item in items:
+            yield item
+    else:
+        for item in items:
+            yield item
 
 
 def python_info() -> str:

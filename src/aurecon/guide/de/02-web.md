@@ -23,11 +23,15 @@
 
 ## Hinter einer Anmeldung
 
-Geben Sie AuRecon die Sitzung Ihres Browsers. Der Header geht nie an einen anderen Host.
+Geben Sie AuRecon die Sitzung Ihres Browsers:
 
 ```
 aurecon https://app.example.com -H 'Cookie: session=...' --exclude /logout
 ```
+
+Cookies, Tokens und Schlüssel gehen nur an den Host, den Sie nennen, und über
+unverschlüsseltes HTTP nur, wenn Sie selbst `http://` schreiben. Andere Header, etwa der
+`X-Bug-Bounty`, den manche Programme verlangen, gehen an jeden Host im Umfang.
 
 Links, die nach „Abmelden“ oder „Löschen“ aussehen, rührt AuRecon ohnehin nicht an.
 
@@ -39,6 +43,11 @@ aurecon example.com --include example.net --exclude shop.example.com --exclude '
 
 Was außerhalb der Domain des Ziels liegt, wird genannt, aber nie besucht, außer Sie
 schließen es ein.
+
+`--exclude` nimmt Hosts mit allem darunter, Pfade und Netze wie `10.0.0.0/28`. Auch Namen,
+die in ein privates Netz führen, werden nur genannt: Von Ihnen aus gesehen meinen sie
+womöglich Ihren eigenen Router. Wenn Sie von innen scannen, nehmen Sie sie mit `--include`
+auf.
 
 ## Langsamer oder schneller
 

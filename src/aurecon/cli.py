@@ -92,7 +92,7 @@ def scan_options(f: Callable[..., Any]) -> Callable[..., Any]:
         click.option("--rps", type=click.IntRange(0), metavar="N", help=tr("Most requests per second")),
         click.option("--timeout", type=click.IntRange(1, 300), metavar="S", help=tr("Seconds to wait for a response")),
         click.option("--max-time", type=click.IntRange(1), metavar="S", help=tr("Stop after this many seconds")),
-        click.option("--proxy", metavar="URL", help=tr("HTTP proxy, e.g. http://127.0.0.1:8080")),
+        click.option("--proxy", metavar="URL", help=tr("Proxy for web requests, e.g. http://127.0.0.1:8080 or socks5://127.0.0.1:1080")),
         click.option("--resolver", multiple=True, metavar="IP", help=tr("DNS server (repeatable)")),
         click.option("--ignore-robots", is_flag=True, help=tr("Also crawl what robots.txt excludes")),
         click.option("--scan-cdn", is_flag=True, help=tr("Also scan ports of shared CDN addresses")),
@@ -494,7 +494,6 @@ def _load(ref: str) -> ScanResult:
 @click.option("--delete", "delete", metavar="ID", multiple=True, help=tr("Delete a scan (repeatable)"))
 @click.option("--json", "as_json", is_flag=True, help="JSON")
 def scans(target: str, limit: int, delete: tuple[str, ...], as_json: bool) -> None:
-    import json
     import time
 
     from rich.table import Table
@@ -502,6 +501,7 @@ def scans(target: str, limit: int, delete: tuple[str, ...], as_json: bool) -> No
 
     from aurecon.core.models import Severity
     from aurecon.core.store import Store
+    from aurecon.core.text import to_json
 
     store, screen = Store(), console()
     if delete:
@@ -513,7 +513,7 @@ def scans(target: str, limit: int, delete: tuple[str, ...], as_json: bool) -> No
         return
     rows = store.list(target, limit)
     if as_json:
-        click.echo(json.dumps(rows, ensure_ascii=False, indent=2))
+        click.echo(to_json(rows, indent=2))
         return
     if not rows:
         screen.print(tr("No scans yet. Try: aurecon demo --scan"), markup=False)
@@ -819,16 +819,15 @@ def guide(topic: str | None) -> None:
 @click.option("--details", is_flag=True, help=tr("Every article, title and link"))
 @click.option("--json", "as_json", is_flag=True, help="JSON")
 def laws_(words: tuple[str, ...], details: bool, as_json: bool) -> None:
-    import json
-
     from aurecon.core import laws, region
     from aurecon.core.config import Config
+    from aurecon.core.text import to_json
     from aurecon.ui import render
 
     query, screen = " ".join(words), console()
     found = laws.find(query)
     if as_json:
-        click.echo(json.dumps([laws.record(x) for x in found], ensure_ascii=False, indent=2))
+        click.echo(to_json([laws.record(x) for x in found], indent=2))
         return
     if not found:
         code = laws.country(query)

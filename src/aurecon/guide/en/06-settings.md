@@ -9,6 +9,10 @@ aurecon config unset proxy
 aurecon config path                     # where the file is
 ```
 
+A proxy may speak HTTP or SOCKS5, as Tor does (`socks5://127.0.0.1:9050`) or `ssh -D`. It
+carries web requests and TLS; DNS and port scans go out directly, so a proxy alone does
+not hide you.
+
 Every setting can also come from the environment, which is handy in containers:
 `AURECON_SCAN_PROFILE=quick aurecon example.com`.
 

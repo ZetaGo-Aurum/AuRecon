@@ -24,11 +24,15 @@ parte só.
 
 ## Atrás de um login
 
-Dê ao AuRecon a sessão do seu navegador. Ele nunca envia o cabeçalho a outro host.
+Dê ao AuRecon a sessão do seu navegador:
 
 ```
 aurecon https://app.example.com -H 'Cookie: session=...' --exclude /logout
 ```
+
+Cookies, tokens e chaves vão só ao host que você nomeia, e por HTTP sem criptografia só se
+você mesmo escrever `http://`. Outros cabeçalhos, como o `X-Bug-Bounty` que alguns
+programas pedem, vão a todos os hosts do escopo.
 
 Links que parecem “sair” ou “excluir” não são tocados de qualquer forma.
 
@@ -39,6 +43,11 @@ aurecon example.com --include example.net --exclude shop.example.com --exclude '
 ```
 
 O que está fora do domínio do alvo é listado, mas nunca visitado, a não ser que você o inclua.
+
+`--exclude` aceita hosts com tudo o que há abaixo deles, caminhos e redes como
+`10.0.0.0/28`. Nomes que levam a uma rede privada também são apenas listados: de onde você
+está, podem ser o seu próprio roteador. Se você varre de dentro, inclua-os com
+`--include`.
 
 ## Mais devagar ou mais rápido
 

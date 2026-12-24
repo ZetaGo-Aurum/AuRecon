@@ -7,10 +7,13 @@ import json
 import math
 import re
 from collections import Counter
+from typing import Any
 
-# Everything a remote party could use to move the cursor, recolour the
-# terminal or reverse the reading direction.
-_UNSAFE = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]")
+# Everything a remote party could use to move the cursor, recolour the terminal or
+# reverse the reading direction, and half characters, which nothing can write down.
+_UNSAFE = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff\ud800-\udfff]")
+# The same for JSON, which can spell them out, and separators that end a line for some readers.
+_SPELLED = re.compile(r"[\x7f-\x9f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff\ud800-\udfff]")
 
 
 def clean(value: object, limit: int = 300) -> str:
@@ -42,10 +45,9 @@ def entropy(text: str) -> float:
     return -sum(c / n * math.log2(c / n) for c in Counter(text).values())
 
 
-def json_line(value: object) -> str:
-    """JSON that is one line for every reader: some also break at Unicode separators."""
-    text = json.dumps(value, ensure_ascii=False, default=str)
-    return text.replace("\u0085", "\\u0085").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
+def to_json(value: object, **style: Any) -> str:
+    """JSON that is safe to print: whatever it holds, it cannot steer a terminal."""
+    return _SPELLED.sub(lambda m: f"\\u{ord(m[0]):04x}", json.dumps(value, ensure_ascii=False, default=str, **style))
 
 
 def human_bytes(n: float) -> str:

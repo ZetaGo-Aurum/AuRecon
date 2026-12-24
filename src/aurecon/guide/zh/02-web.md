@@ -23,11 +23,13 @@
 
 ## 登录之后的内容
 
-把浏览器的会话交给 AuRecon。它绝不会把这个请求头发送给其他主机。
+把浏览器的会话交给 AuRecon：
 
 ```
 aurecon https://app.example.com -H 'Cookie: session=...' --exclude /logout
 ```
+
+Cookie、令牌和密钥只会发送给您指定的主机；只有您自己写了 `http://`，它们才会通过未加密的 HTTP 发送。其他请求头，例如某些项目要求的 `X-Bug-Bounty`，会发送给范围内的所有主机。
 
 看起来像“退出登录”或“删除”的链接，它无论如何都不会碰。
 
@@ -38,6 +40,8 @@ aurecon example.com --include example.net --exclude shop.example.com --exclude '
 ```
 
 目标域名之外的内容会被列出，但不会被访问，除非您把它包含进来。
+
+`--exclude` 接受主机（连同其下的一切）、路径，以及 `10.0.0.0/28` 这样的网络。指向私有网络的名称同样只列出而不访问：从您所在的位置看，它可能就是您自己的路由器。如果您从内部扫描，请用 `--include` 把它们加进来。
 
 ## 更慢或更快
 

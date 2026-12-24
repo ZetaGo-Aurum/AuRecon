@@ -9,6 +9,10 @@ aurecon config unset proxy
 aurecon config path                     # dónde está el archivo
 ```
 
+Un proxy puede hablar HTTP o SOCKS5, como Tor (`socks5://127.0.0.1:9050`) o `ssh -D`.
+Lleva las peticiones web y TLS; el DNS y los escaneos de puertos salen directamente, así
+que un proxy por sí solo no le oculta.
+
 Cada ajuste puede venir también del entorno, lo que es cómodo en contenedores:
 `AURECON_SCAN_PROFILE=quick aurecon example.com`.
 

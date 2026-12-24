@@ -25,7 +25,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote
 
 import uvicorn
 from starlette.applications import Starlette
@@ -42,6 +42,7 @@ from aurecon.core import doctor, laws, paths, profiles, region
 from aurecon.core.config import CHOICES, SETTINGS, Config, ConfigError, choice
 from aurecon.core.i18n import LANGUAGES, language, set_language, tr
 from aurecon.core.legal import NOTICE, law
+from aurecon.core.loose import split
 from aurecon.core.models import ScanResult
 from aurecon.core.plan import KINDS, Plan, read_options
 from aurecon.core.profiles import PROFILES
@@ -49,6 +50,7 @@ from aurecon.core.registry import load
 from aurecon.core.scan import Scan
 from aurecon.core.store import Store, diff
 from aurecon.core.targets import TargetError
+from aurecon.core.text import to_json
 from aurecon.report import export, html
 from aurecon.report.tree import build
 from aurecon.report.view import details, moment, row, subject, table, view
@@ -69,6 +71,13 @@ HEADERS = {
     "cross-origin-resource-policy": "same-origin",
     "cache-control": "no-store",
 }
+
+
+class Json(JSONResponse):
+    """Takes whatever a target may have put into a result."""
+
+    def render(self, content: Any) -> bytes:
+        return to_json(content, separators=(",", ":")).encode()
 
 
 class Guard:
@@ -94,7 +103,7 @@ class Guard:
         await (response or self.app)(scope, receive, dressed)
 
     def known_host(self, host: str) -> bool:
-        name = urlsplit(f"//{host}").hostname or ""
+        name = split(f"//{host}").hostname or ""
         try:
             ipaddress.ip_address(name)
             return True  # rebinding needs a name
@@ -104,11 +113,8 @@ class Guard:
     def check(self, request: Request) -> Response | None:
         """None lets the request pass."""
         host = request.headers.get("host", "")
-        try:
-            if not self.known_host(host):
-                return PlainTextResponse("unknown host name", 421)
-        except ValueError:
-            return PlainTextResponse("bad host", 400)
+        if not self.known_host(host):
+            return PlainTextResponse("unknown host name", 421)
         cookie = f"aurecon_{request.url.port or 80}"
         given = request.query_params.get("token")
         if given is not None and request.method == "GET" and request.url.path == "/":
@@ -121,11 +127,11 @@ class Guard:
         if scheme.lower() == "bearer" and self.same(bearer.strip(), self.token):
             return None
         if not self.same(request.cookies.get(cookie, ""), self.session):
-            return login() if request.url.path == "/" else JSONResponse({"error": tr("not signed in; open the address shown in the terminal")}, 401)
+            return login() if request.url.path == "/" else Json({"error": tr("not signed in; open the address shown in the terminal")}, 401)
         if request.method not in ("GET", "HEAD"):
             origin = request.headers.get("origin")
-            if request.headers.get("x-aurecon") != "1" or (origin and urlsplit(origin).netloc != host):
-                return JSONResponse({"error": "cross-site request"}, 403)
+            if request.headers.get("x-aurecon") != "1" or (origin and split(origin).netloc != host):
+                return Json({"error": "cross-site request"}, 403)
         return None
 
     @staticmethod
@@ -240,7 +246,7 @@ class Desk:
         ]
         running = [{"id": i, "target": subject(run.scan.result)} for i, run in self.runs.items()]
         depth = profiles.find(str(cfg.get("scan.profile"))) or PROFILES["standard"]
-        return JSONResponse(
+        return Json(
             {
                 "version": __version__,
                 "profiles": [{"name": p.name, "karat": p.karat, "title": str(p.title), "about": str(p.about)} for p in PROFILES.values()],
@@ -290,8 +296,8 @@ class Desk:
         try:
             plan = self.plan({"target": request.query_params.get("target", ""), "profile": request.query_params.get("profile", "")})
         except TargetError as e:
-            return JSONResponse({"error": str(e)})
-        return JSONResponse({"kind": str(KINDS[plan.target.kind]), "modules": len(plan.modules()), "asks": plan.needs_permission})
+            return Json({"error": str(e)})
+        return Json({"kind": str(KINDS[plan.target.kind]), "modules": len(plan.modules()), "asks": plan.needs_permission})
 
     async def start(self, request: Request) -> Response:
         """Answers 428 with a question until notice and permission are settled."""
@@ -307,21 +313,21 @@ class Desk:
             return halt
         if plan.needs_permission:
             if data.get("permission") not in ("yes", "no"):
-                return JSONResponse({"ask": "permission", "title": tr("Permission"), "text": plan.question, "law": law(cfg, plan.target), "yes": tr("Yes, I may"), "no": tr("No, visit only")}, 428)
+                return Json({"ask": "permission", "title": tr("Permission"), "text": plan.question, "law": law(cfg, plan.target), "yes": tr("Yes, I may"), "no": tr("No, visit only")}, 428)
             if data["permission"] == "yes":
                 plan.allow("web")
             else:
                 plan.soften()
         if not plan.modules():
             raise refuse(tr("Nothing is left to run at this depth without permission."))
-        return JSONResponse({"id": self.begin(plan.scan(cfg))}, 201)
+        return Json({"id": self.begin(plan.scan(cfg))}, 201)
 
     @staticmethod
     def agree(cfg: Config, data: dict[str, Any]) -> Response | None:
         if cfg.get("legal.accepted"):
             return None
         if data.get("agreed") is not True:
-            return JSONResponse({"ask": "agreed", "title": tr("Before you start"), "text": str(NOTICE), "law": law(cfg), "yes": tr("I agree"), "no": tr("Cancel")}, 428)
+            return Json({"ask": "agreed", "title": tr("Before you start"), "text": str(NOTICE), "law": law(cfg), "yes": tr("I agree"), "no": tr("Cancel")}, 428)
         stored = Config.load()
         stored.set("legal.accepted", True)
         stored.save()
@@ -342,7 +348,7 @@ class Desk:
                         raise refuse(tr("file larger than 128 MB"), 413)
                     out.write(part)
             plan = Plan.make(str(path), PROFILES["standard"], kind="file")
-            return JSONResponse({"id": self.begin(plan.scan(), path)}, 201)
+            return Json({"id": self.begin(plan.scan(), path)}, 201)
         except BaseException:
             shutil.rmtree(folder, ignore_errors=True)
             raise
@@ -352,7 +358,7 @@ class Desk:
             from aurecon import demo
 
             self.shop = demo.start()
-        return JSONResponse({"target": f"http://127.0.0.1:{self.shop.server_port}/"})
+        return Json({"target": f"http://127.0.0.1:{self.shop.server_port}/"})
 
     # ---- one scan ------------------------------------------------------------
 
@@ -361,16 +367,16 @@ class Desk:
         r = self.result(ref)
         run = self.runs.get(ref)
         start = request.query_params.get("log", "0")
-        return JSONResponse({**view(r, int(start) if start.isdigit() else 0), "running": bool(run), "changes": run.changes if run else -1})
+        return Json({**view(r, int(start) if start.isdecimal() else 0), "running": bool(run), "changes": run.changes if run else -1})
 
     async def since(self, request: Request) -> Response:
         """What is new or gone compared with the scan before."""
         r = self.result(request.path_params["id"])
         old = await asyncio.to_thread(Store().previous, r)
         if old is None or request.path_params["id"] in self.runs:
-            return JSONResponse(None)
+            return Json(None)
         change = diff(old, r)
-        return JSONResponse(
+        return Json(
             {
                 "id": old.id,
                 "when": moment(old.started),
@@ -388,19 +394,19 @@ class Desk:
         return {"severity": f.severity.label, "label": str(SEVERITY_NAMES[f.severity]), "title": describe(f)[0], "where": f.asset.partition(":")[2]}
 
     async def tree(self, request: Request) -> Response:
-        return JSONResponse(build(self.result(request.path_params["id"])).to_dict())
+        return Json(build(self.result(request.path_params["id"])).to_dict())
 
     async def assets(self, request: Request) -> Response:
         q = request.query_params
-        start, limit = (int(q[k]) if q.get(k, "").isdigit() else d for k, d in (("from", 0), ("limit", 200)))
-        return JSONResponse(table(self.result(request.path_params["id"]), q.get("kind", ""), q.get("q", ""), start, min(limit, 100_000)))
+        start, limit = (int(q[k]) if q.get(k, "").isdecimal() else d for k, d in (("from", 0), ("limit", 200)))
+        return Json(table(self.result(request.path_params["id"]), q.get("kind", ""), q.get("q", ""), start, min(limit, 100_000)))
 
     async def asset(self, request: Request) -> Response:
         r = self.result(request.path_params["id"])
         a = r.assets.get(request.query_params.get("key", ""))
         if a is None:
             raise refuse(tr("no such asset"), 404)
-        return JSONResponse(details(r, a))
+        return Json(details(r, a))
 
     async def shot(self, request: Request) -> Response:
         a = self.result(request.path_params["id"]).assets.get(request.query_params.get("key", ""))
@@ -423,12 +429,12 @@ class Desk:
     async def stop(self, request: Request) -> Response:
         if run := self.runs.get(request.path_params["id"]):
             run.scan.cancel()
-        return JSONResponse({"ok": True})
+        return Json({"ok": True})
 
     async def skip(self, request: Request) -> Response:
         if run := self.runs.get(request.path_params["id"]):
             run.scan.skip_module(request.path_params["module"])
-        return JSONResponse({"ok": True})
+        return Json({"ok": True})
 
     async def delete(self, request: Request) -> Response:
         ref = request.path_params["id"]
@@ -438,7 +444,7 @@ class Desk:
         self.shelf.pop(ref, None)
         await asyncio.to_thread(Store().delete, ref)
         shutil.rmtree(paths.data_dir() / "shots" / ref, ignore_errors=True)
-        return JSONResponse({"ok": True})
+        return Json({"ok": True})
 
     # ---- the rest ------------------------------------------------------------
 
@@ -467,13 +473,13 @@ class Desk:
             else:
                 kind = "choice" if name in CHOICES else "switch" if isinstance(default, bool) else "number" if isinstance(default, int) else "text"
                 out.append({"name": name, "about": str(about), "type": kind, "value": ", ".join(value) if isinstance(value, list) else value, "choices": [[c, choice(name, c)] for c in CHOICES.get(name, ())]})
-        return JSONResponse(out)
+        return Json(out)
 
     async def modules(self, request: Request) -> Response:
-        return JSONResponse([{"name": m.name, "title": str(m.title), "about": str(m.about), "kinds": m.kinds, "contact": m.contact.name.lower(), "level": m.level} for m in load().values()])
+        return Json([{"name": m.name, "title": str(m.title), "about": str(m.about), "kinds": m.kinds, "contact": m.contact.name.lower(), "level": m.level} for m in load().values()])
 
     async def guide(self, request: Request) -> Response:
-        return JSONResponse([{"name": t.name, "title": t.title} for t in guide.topics()])
+        return Json([{"name": t.name, "title": t.title} for t in guide.topics()])
 
     async def topic(self, request: Request) -> Response:
         from markdown_it import MarkdownIt
@@ -481,7 +487,7 @@ class Desk:
         text = guide.read(request.path_params["name"])
         if text is None:
             raise refuse(tr("no such page"), 404)
-        return JSONResponse({"html": MarkdownIt("commonmark", {"html": False}).enable("table").render(text)})
+        return Json({"html": MarkdownIt("commonmark", {"html": False}).enable("table").render(text)})
 
     async def laws(self, request: Request) -> Response:
         """Without a word everything, and the user's own country first."""
@@ -496,10 +502,10 @@ class Desk:
             other = x.title if x.name != x.title else x.english
             return {"name": x.name, "other": other, "refs": x.refs(), "note": tr(x.note) if x.note else "", "url": x.url}
 
-        return JSONResponse({"about": laws.about(), "missing": missing, "groups": [{"name": name, "places": [{"name": p, "laws": [one(x) for x in items]} for p, items in places]} for name, places in groups]})
+        return Json({"about": laws.about(), "missing": missing, "groups": [{"name": name, "places": [{"name": p, "laws": [one(x) for x in items]} for p, items in places]} for name, places in groups]})
 
     async def doctor(self, request: Request) -> Response:
-        return JSONResponse([{"name": c.name, "state": c.state, "text": c.text, "advice": c.advice} for c in await doctor.examine()])
+        return Json([{"name": c.name, "state": c.state, "text": c.text, "advice": c.advice} for c in await doctor.examine()])
 
 
 def make_app(token: str, names: set[str] | None = None, desk: Desk | None = None) -> Starlette:
@@ -513,7 +519,7 @@ def make_app(token: str, names: set[str] | None = None, desk: Desk | None = None
     async def problem(request: Request, error: Exception) -> Response:
         status = error.status_code if isinstance(error, HTTPException) else 500
         text = error.detail if isinstance(error, HTTPException) else f"{type(error).__name__}: {error}"
-        return JSONResponse({"error": text}, status)
+        return Json({"error": text}, status)
 
     routes: list[tuple[str, Callable[[Request], Awaitable[Response]], str]] = [
         ("/", d.index, "GET"),

@@ -14,11 +14,12 @@ import zlib
 from collections import Counter, deque
 from html.parser import HTMLParser
 from typing import Any
-from urllib.parse import parse_qsl, unquote, urlencode, urljoin, urlsplit
+from urllib.parse import parse_qsl, unquote, urlencode
 
 from aurecon.core.aio import Crew
 from aurecon.core.http import Response
 from aurecon.core.i18n import T, tr
+from aurecon.core.loose import join, split
 from aurecon.core.models import Asset
 from aurecon.core.registry import module
 from aurecon.core.scan import Context
@@ -52,27 +53,24 @@ SHARE = re.compile(r"/(?:sharer?|intent|share-?offsite|dialog|plugins|embed|pin/
 
 # Text that only appears when an application breaks: (kind, pattern).
 LEAKS = (
-    ("PHP", re.compile(r"<b>(?:Fatal error|Warning|Parse error|Notice|Deprecated)</b>:\s.{5,300}? on line <b>\d+</b>|PHP (?:Fatal error|Warning):\s+.{5,200} on line \d+", re.DOTALL)),
-    ("SQL", re.compile(r"You have an error in your SQL syntax|SQLSTATE\[\w+\]|ORA-\d{5}: |Unclosed quotation mark after the character string|PG::\w+Error|SQLite3?::\w*Exception|mysqli?_(?:query|fetch_\w+)\(\)")),
-    ("Python", re.compile(r"Traceback \(most recent call last\):|<title>\w+(?:Error|Exception) at /")),
-    ("Java", re.compile(r"(?:java|javax|org\.(?:springframework|apache|hibernate))\.[\w.]+(?:Exception|Error)(?::|\s+at )")),
-    (".NET", re.compile(r"Server Error in '[^']*' Application|System\.[\w.]+Exception: |<b>\s*Stack Trace:")),
-    ("Ruby", re.compile(r"<title>Action Controller: Exception caught|\w+Error in \w+Controller#")),
+    ("PHP", re.compile(r"<b>(?:Fatal error|Warning|Parse error|Notice|Deprecated)</b>:\s.{5,300}? on line <b>\d+</b>|PHP (?:Fatal error|Warning):\s{1,9}.{5,200} on line \d+", re.DOTALL)),
+    ("SQL", re.compile(r"You have an error in your SQL syntax|SQLSTATE\[\w{1,10}\]|ORA-\d{5}: |Unclosed quotation mark after the character string|PG::\w{1,60}Error|SQLite3?::\w{0,60}Exception|mysqli?_(?:query|fetch_\w{1,20})\(\)")),
+    ("Python", re.compile(r"Traceback \(most recent call last\):|<title>\w{1,80}(?:Error|Exception) at /")),
+    ("Java", re.compile(r"(?:java|javax|org\.(?:springframework|apache|hibernate))\.[\w.]{1,200}(?:Exception|Error)(?::|\s{1,20}at )")),
+    (".NET", re.compile(r"Server Error in '[^']{0,200}' Application|System\.[\w.]{1,200}Exception: |<b>\s{0,20}Stack Trace:")),
+    ("Ruby", re.compile(r"<title>Action Controller: Exception caught|\b\w{1,80}Error in \w{1,80}Controller#")),
     ("Node.js", re.compile(r"at (?:async |new )?[\w.<>$\[\] ]{1,80} \((?:/|[A-Z]:\\|node:|file:)[^)<>]{3,200}:\d+:\d+\)")),
-    ("Laravel", re.compile(r"Whoops, looks like something went wrong|Illuminate\\\\?\w+\\\\?\w*Exception|<title>[^<]*Ignition")),
+    ("Laravel", re.compile(r"Whoops, looks like something went wrong|Illuminate\\\\?\w{1,60}\\\\?\w{0,60}Exception|<title>[^<]*Ignition")),
 )  # fmt: skip
 
 
-LISTING = re.compile(r"<title>\s*(?:Index of|Directory listing for|listing directory) ?/|<h1>\s*Index of /|\[To Parent Directory\]", re.IGNORECASE)
+LISTING = re.compile(r"<title>\s{0,20}(?:Index of|Directory listing for|listing directory) ?/|<h1>\s{0,20}Index of /|\[To Parent Directory\]", re.IGNORECASE)
 
 
 def normal(url: str) -> str:
     """One spelling per page: no fragment, tracking, session id or default port."""
-    try:
-        parts = urlsplit(SESSION_IN_PATH.sub("", url.strip()))
-        host, port = (parts.hostname or "").lower(), parts.port
-    except ValueError:
-        return ""
+    parts = split(SESSION_IN_PATH.sub("", url.strip()))
+    host, port = parts.hostname or "", parts.port
     if parts.scheme not in ("http", "https") or not host:
         return ""
     if port and port != (443 if parts.scheme == "https" else 80):
@@ -106,7 +104,7 @@ class Page(HTMLParser):
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         a = {k: v or "" for k, v in attrs}
         if tag == "base" and a.get("href"):
-            self.base = urljoin(self.base, a["href"])
+            self.base = join(self.base, a["href"]) or self.base
         elif tag in ("a", "area") and "href" in a:
             self.links.append(a["href"])
             if "#/" in a["href"] or a["href"].startswith("#!"):
@@ -192,7 +190,7 @@ class Robots:
         self.rules.sort(key=lambda r: (-r[0], not r[1]))
 
     def allowed(self, url: str) -> bool:
-        parts = urlsplit(url)
+        parts = split(url)
         path = parts.path + (f"?{parts.query}" if parts.query else "")
         return next((allow for _, allow, pattern in self.rules if pattern.match(path)), True)
 
@@ -226,8 +224,8 @@ class Crawler:
             if hints:
                 ctx.find("robots-hint", site, ", ".join(hints[:20]))
             for path in robots.paths[:300]:
-                if not re.search(r"[*$]", path):
-                    ctx.add("endpoint", urljoin(root, path), site, source="robots.txt", via="robots.txt")
+                if not re.search(r"[*$]", path) and (url := join(root, path)):
+                    ctx.add("endpoint", url, site, source="robots.txt", via="robots.txt")
         await self._security_txt(site)
         start = [root, str(site.data.get("landing") or root)]
         if ctx.options.get("url") and str(ctx.options["url"]).startswith(root):
@@ -256,7 +254,7 @@ class Crawler:
             url = normal(url)
             if not url or url in seen or not url.startswith(root) or depth > ctx.limit("depth"):
                 return
-            path = unquote(urlsplit(url).path)
+            path = unquote(split(url).path)
             if STATIC.search(path) or DOCUMENT.search(path) or BINARY.search(path) or path.endswith((".js", ".mjs", ".map")):
                 return
             if DANGER.search(url[len(root) - 1 :]):
@@ -313,7 +311,7 @@ class Crawler:
 
     async def _sitemaps(self, site: Asset, robots: Robots) -> list[str]:
         ctx = self.ctx
-        todo = [urljoin(site.value + "/", s) for s in robots.sitemaps] or [f"{site.value}/sitemap.xml"]
+        todo = [url for s in robots.sitemaps if (url := join(site.value + "/", s))] or [f"{site.value}/sitemap.xml"]
         seen: set[str] = set()
         urls: list[str] = []
         while todo and len(seen) < (60 if ctx.profile.level == 3 else 12):
@@ -330,7 +328,7 @@ class Crawler:
                     body = zlib.decompressobj(31).decompress(body, 50 << 20)
                 except zlib.error:
                     continue
-            found = [x.replace("&amp;", "&") for x in re.findall(r"<loc>\s*(?:<!\[CDATA\[)?\s*([^<\]\s]+)", body.decode("utf-8", "replace"))]
+            found = [x.replace("&amp;", "&") for x in re.findall(r"<loc>\s{0,99}(?:<!\[CDATA\[\s{0,99})?([^<\]\s]{1,2000})", body.decode("utf-8", "replace"))]
             if b"<sitemapindex" in body[:2000]:
                 todo += found
             else:
@@ -339,9 +337,9 @@ class Crawler:
                 ctx.add("url", url, site, status=200, type="sitemap", count=len(found))
         most = ctx.limit("history")
         for u in urls[:most]:
-            if (clean_url := normal(urljoin(f"{site.value}/", u))) and ctx.scope.url(clean_url):
+            if (clean_url := normal(join(f"{site.value}/", u))) and ctx.scope.url(clean_url):
                 self._note_host(clean_url)
-                if not STATIC.search(urlsplit(clean_url).path):
+                if not STATIC.search(split(clean_url).path):
                     ctx.add("url", clean_url, self._parent(clean_url, site), source="sitemap")
         # Pages from all over the site instead of the first thousand news articles.
         step = max(1, len(urls) // 300)
@@ -354,7 +352,7 @@ class Crawler:
         return f"site:{base}" if f"site:{base}" in self.ctx.result.assets else site.key
 
     def _note_host(self, url: str) -> None:
-        host = urlsplit(url).hostname or ""
+        host = split(url).hostname or ""
         if host != self.ctx.target and self.ctx.scope.host(host) and not is_ip(host):
             self.names.add(host)
 
@@ -379,7 +377,7 @@ class Crawler:
         return self.read(site, page_asset, final, r)
 
     def _params(self, url: str, page: Asset) -> None:
-        for name, value in parse_qsl(urlsplit(url).query, keep_blank_values=True):
+        for name, value in parse_qsl(split(url).query, keep_blank_values=True):
             if re.fullmatch(r"[\w.\[\]$-]{1,60}", name):
                 param = self.ctx.add("param", name, self.ctx.root)
                 examples = param.data.setdefault("urls", [])
@@ -394,7 +392,7 @@ class Crawler:
         text = r.text
         for kind, pattern in LEAKS:
             if m := pattern.search(text):
-                ctx.find("error-leak", page, re.sub(r"<[^>]+>", "", m.group(0))[:300], kind=kind)
+                ctx.find("error-leak", page, re.sub(r"<[^<>]+>", "", m.group(0))[:300], kind=kind)
                 break
         for ip in dict.fromkeys(PRIVATE_IP.findall(text)):
             if not is_ip(ctx.target) and all(int(x) < 256 for x in ip.split(".")):
@@ -443,11 +441,8 @@ class Crawler:
                 continue
             if raw.startswith("?") and page.data.get("folder"):
                 continue  # the sort links of a directory listing
-            try:
-                url = normal(urljoin(parsed.base, raw))
-                host = urlsplit(url).hostname or ""
-            except ValueError:
-                continue
+            url = normal(join(parsed.base, raw))
+            host = split(url).hostname or ""
             if not url:
                 continue
             if not ctx.scope.host(host):
@@ -455,7 +450,7 @@ class Crawler:
                 continue
             self._note_host(url)
             self._params(url, page)
-            path = unquote(urlsplit(url).path)
+            path = unquote(split(url).path)
             if DOCUMENT.search(path):
                 ctx.add("document", url, self._parent(url, site), page=page.value)
             elif BINARY.search(path):
@@ -470,7 +465,7 @@ class Crawler:
         ctx = self.ctx
         owner = host.removeprefix("www.").removeprefix("id.").removeprefix("m.")
         name = SOCIAL.get(owner) or SOCIAL.get(registrable(host))
-        path = urlsplit(url).path
+        path = split(url).path
         if name and not SHARE.search(url) and (len(path) > 2 or name in ("WhatsApp",)):
             ctx.add("account", url.split("?")[0].rstrip("/") if name not in ("WhatsApp", "Google Play") else url, ctx.root, network=name)
             if name == "WhatsApp" and (m := re.search(r"(?:wa\.me/|phone=)\+?(\d{8,15})", url)):
@@ -480,7 +475,7 @@ class Crawler:
 
     def _forms(self, site: Asset, page: Asset, url: str, parsed: Page) -> None:
         for form in parsed.forms:
-            target = normal(urljoin(parsed.base, str(form["action"]))) or url
+            target = normal(join(parsed.base, str(form["action"]))) or url
             inputs: list[dict[str, str]] = form["inputs"]  # type: ignore[assignment]
             kinds = {i["type"] for i in inputs}
             asset = self.ctx.add("form", f"{form['method']} {target}", site, inputs=inputs[:60], page=url, login="password" in kinds or None, upload="file" in kinds or None)
@@ -495,16 +490,13 @@ class Crawler:
         insecure = 0
         foreign: dict[str, Any] = {}
         for tag, raw, protected in parsed.assets:
-            try:
-                full = urljoin(parsed.base, raw.strip())
-                host = (urlsplit(full).hostname or "").lower()
-            except ValueError:
-                continue
+            full = join(parsed.base, raw.strip())
+            host = split(full).hostname or ""
             if url.startswith("https://") and full.startswith("http://"):
                 insecure += 1
             if host and ctx.scope.host(host):
                 self._note_host(full)
-                if tag in ("img", "source") and len(self.images) < 2000 and re.search(r"\.(?:jpe?g|heic|tiff?)$", urlsplit(full).path, re.IGNORECASE):
+                if tag in ("img", "source") and len(self.images) < 2000 and re.search(r"\.(?:jpe?g|heic|tiff?)$", split(full).path, re.IGNORECASE):
                     self.images[full] = None
             elif host:
                 self.external[host] += 1
@@ -516,7 +508,7 @@ class Crawler:
         if foreign:
             ctx.find("sri-missing", site, url, count=sum(foreign.values()), hosts=", ".join(sorted(foreign)[:4]))
         for raw in dict.fromkeys(parsed.scripts):
-            full = normal(urljoin(parsed.base, raw))
+            full = normal(join(parsed.base, raw))
             if full:
                 ctx.add("script", full, site, page=url)
 

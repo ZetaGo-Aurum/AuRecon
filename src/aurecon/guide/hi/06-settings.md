@@ -9,6 +9,8 @@ aurecon config unset proxy
 aurecon config path                     # फ़ाइल कहाँ है
 ```
 
+प्रॉक्सी HTTP या SOCKS5 की हो सकती है, जैसे Tor (`socks5://127.0.0.1:9050`) या `ssh -D`। उससे वेब अनुरोध और TLS जाते हैं; DNS और पोर्ट स्कैन सीधे बाहर जाते हैं, इसलिए अकेली प्रॉक्सी आपको नहीं छिपाती।
+
 हर सेटिंग एनवायरनमेंट से भी आ सकती है, जो कंटेनर में काम आता है:
 `AURECON_SCAN_PROFILE=quick aurecon example.com`।
 

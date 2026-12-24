@@ -15,6 +15,7 @@ import zlib
 from urllib.parse import quote
 
 from aurecon.core.i18n import T, tr
+from aurecon.core.loose import listed, mapping
 from aurecon.core.models import Asset, Contact
 from aurecon.core.paths import package_data
 from aurecon.core.registry import module
@@ -69,10 +70,10 @@ async def email(ctx: Context) -> None:
     # 2. A public Gravatar profile often carries a real name and linked accounts.
     md5, sha256 = gravatar_hashes(address)
     profile = await ctx.http.api(f"https://api.gravatar.com/v3/profiles/{sha256}", timeout=20)
-    if profile.status == 200 and isinstance(data := profile.json(), dict):
+    if profile.status == 200 and (data := mapping(profile.json())):
         ctx.add("account", f"https://gravatar.com/{data.get('hash', md5)}", root, network="Gravatar", name=data.get("display_name") or "", location=data.get("location") or "")
-        for link in data.get("verified_accounts", []) or []:
-            if isinstance(link, dict) and link.get("url"):
+        for link in map(mapping, listed(data.get("verified_accounts"))):
+            if link.get("url"):
                 ctx.add("account", str(link["url"]), root, network=str(link.get("service_label") or link.get("service_type") or "link"))
     elif (await ctx.http.api(f"https://www.gravatar.com/avatar/{md5}?d=404&s=1", timeout=15)).status == 200:
         ctx.add("account", f"https://gravatar.com/avatar/{md5}", root, network="Gravatar", note="avatar only")
@@ -99,12 +100,12 @@ async def breaches(ctx: Context, root: Asset, address: str) -> None:
             headers={"hibp-api-key": key}, timeout=25,
         )
         if r.status == 200:
-            names = [b.get("Name", "") for b in (r.json() or []) if isinstance(b, dict)]
+            names = [str(b.get("Name") or "") for b in map(mapping, listed(r.json()))]
     else:
         r = await ctx.http.api(f"https://api.xposedornot.com/v1/check-email/{quote(address)}", timeout=25)
-        if r.status == 200 and isinstance(data := r.json(), dict):
-            found = data.get("breaches") or []
-            names = found[0] if found and isinstance(found[0], list) else [b for b in found if isinstance(b, str)]
+        if r.status == 200:
+            found = listed(mapping(r.json()).get("breaches"))
+            names = [str(b) for b in (found[0] if found and isinstance(found[0], list) else found)]
     names = [n for n in names if n][:40]
     if names:
         ctx.find("email-breach", root, ", ".join(names[:12]), count=len(names), names=", ".join(names[:6]))

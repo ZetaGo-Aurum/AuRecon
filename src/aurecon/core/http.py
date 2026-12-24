@@ -9,8 +9,8 @@ the scope. The one for third-party APIs carries API keys and always verifies.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import html
-import json
 import re
 import ssl
 import sys
@@ -19,13 +19,13 @@ import warnings
 from collections import defaultdict
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
-from urllib.parse import urljoin, urlsplit
 
 import anyio
 import httpx
 
 from aurecon import USER_AGENT
 from aurecon.core.aio import TIMEOUTS, Pace
+from aurecon.core.loose import digits, join, parse, split
 from aurecon.core.proxy import Proxies, ProxyTransport
 from aurecon.core.targets import is_ip
 
@@ -34,9 +34,20 @@ if TYPE_CHECKING:
     from aurecon.core.dns import Resolver
     from aurecon.core.scope import Scope
 
-_TITLE = re.compile(r"<title[^>]*>(.*?)</title", re.IGNORECASE | re.DOTALL)
-_CHARSET = re.compile(rb"""charset=["']?([\w-]+)""", re.IGNORECASE)
+# Every pattern here and elsewhere has short, bounded repeats: a page must not be able
+# to keep the program busy (tests/test_patterns.py tries).
+_TITLE = re.compile(r"<title[^<>]{0,300}>", re.IGNORECASE)
+_TITLE_END = re.compile(r"</title", re.IGNORECASE)
+_CHARSET = re.compile(rb"""charset=["']?([\w-]{1,40})""", re.IGNORECASE)
+# The encodings browsers read. Python knows more, and some of those take minutes for a long page.
+_ON_THE_WEB = re.compile(
+    r"utf-?(8|16(le|be)?)|(us-)?ascii|latin-?1|iso-?8859-?\d{1,2}|(windows|cp)-?(125\d|874|93[26]|949|950)|(ibm|cp)?866|koi8-?[ru]|mac(-?roman|-?cyrillic|intosh)"
+    r"|gb(2312|k|18030)|big5(-?hkscs)?|euc-?(jp|kr)|iso-2022-jp|s(hift[_-]?)?jis|ks_c_5601-1987|tis-620",
+    re.IGNORECASE,
+)
 TEXT_TYPES = ("text/", "json", "javascript", "xml", "x-www-form", "graphql", "yaml")
+# Headers that open doors, or that make sense for one host only.
+PRIVATE = re.compile(r"^host$|cookie|auth|token|key|secret|session|sid|pass|jwt|csrf|xsrf|access|cred|sign", re.IGNORECASE)
 
 
 def fnv1a(data: bytes) -> str:
@@ -48,8 +59,10 @@ def fnv1a(data: bytes) -> str:
 
 
 def title_of(text: str) -> str:
-    m = _TITLE.search(text[:200_000])
-    return " ".join(html.unescape(m.group(1)).split())[:200] if m else ""
+    text = text[:200_000]
+    start = _TITLE.search(text)
+    end = _TITLE_END.search(text, start.end()) if start else None
+    return " ".join(html.unescape(text[start.end() : end.start()]).split())[:200] if start and end else ""
 
 
 @dataclass(slots=True)
@@ -92,20 +105,15 @@ class Response:
 
     @property
     def text(self) -> str:
-        declared = re.search(r"charset=([\w-]+)", self.header("content-type"), re.IGNORECASE)
-        name = declared.group(1) if declared else ""
-        if not name and (m := _CHARSET.search(self.body[:2048])):
-            name = m.group(1).decode("ascii", "replace")
-        try:
-            return self.body.decode(name or "utf-8", "replace")
-        except LookupError:
-            return self.body.decode("utf-8", "replace")
+        declared = _CHARSET.search(self.header("content-type").encode("ascii", "replace")) or _CHARSET.search(self.body[:2048])
+        name = declared[1].decode("ascii", "replace").removeprefix("x-") if declared else "utf-8"
+        with contextlib.suppress(LookupError, UnicodeError):  # not every name on that list is one Python knows
+            if _ON_THE_WEB.fullmatch(name):
+                return self.body.decode(name, "replace")
+        return self.body.decode("utf-8", "replace")
 
     def json(self) -> Any:
-        try:
-            return json.loads(self.body)
-        except ValueError:
-            return None
+        return parse(self.body)
 
     def finish(self) -> Response:
         """Computes the measurements for a body fetched in Python."""
@@ -128,7 +136,6 @@ class Response:
             ms=e.get("ms", 0.0),
             ip=e.get("ip") or "",
             version=e.get("ver") or "",
-            chain=[(c["url"], c["status"]) for c in e.get("chain", ())],
             location=e.get("loc") or "",
             truncated=bool(e.get("trunc")),
             error=e.get("err") or "",
@@ -184,12 +191,13 @@ def _error_code(e: Exception) -> str:
 
 
 class Http:
-    def __init__(self, cfg: Config, scope: Scope | None = None, dns: Resolver | None = None, headers: dict[str, str] | None = None) -> None:
+    def __init__(self, cfg: Config, scope: Scope | None = None, dns: Resolver | None = None, headers: dict[str, str] | None = None, plain: bool = False) -> None:
         self.cfg = cfg
         self.scope = scope
         self.dns = dns
-        self.extra = headers or {}
-        self.agent = cfg.get("scan.user_agent") or USER_AGENT
+        self.extra = {k.lower(): v for k, v in (headers or {}).items()}
+        self.plain = plain  # a session may travel without encryption, too
+        self.agent = self.extra.pop("user-agent", "") or cfg.get("scan.user_agent") or USER_AGENT
         self.concurrency = max(1, cfg.get("scan.concurrency"))
         self.timeout = float(cfg.get("scan.timeout")) or 12.0
         self.sent = 0
@@ -203,7 +211,6 @@ class Http:
         self._api = httpx.AsyncClient(
             transport=ProxyTransport(self.proxies, verify=strict_tls(), limits=httpx.Limits(max_connections=100, max_keepalive_connections=60)),
             trust_env=False,
-            follow_redirects=True,
             headers={"user-agent": USER_AGENT},
         )
 
@@ -212,10 +219,17 @@ class Http:
 
     # ---- targets -----------------------------------------------------------
 
+    def own(self, url: str) -> dict[str, str]:
+        """The user's own headers for this address. Everything in scope gets the harmless
+        ones, such as X-Bug-Bounty; a session is for the host the user named."""
+        parts = split(url)
+        trusted = self.scope is None or ((parts.hostname or "") in self.scope.own and (parts.scheme == "https" or self.plain))
+        return {k: v for k, v in self.extra.items() if trusted or not PRIVATE.search(k)}
+
     async def _pinned(self, url: str) -> tuple[str, dict[str, str], dict[str, str]]:
         """Connects to the address our own resolver found when the system
         resolver is known to lie. A proxy resolves names by itself."""
-        parts = urlsplit(url)
+        parts = split(url)
         host = parts.hostname or ""
         if not self.dns or not self.dns.distrust_system or is_ip(host) or self.proxies.for_url(url):
             return url, {}, {}
@@ -228,14 +242,14 @@ class Http:
 
     async def _once(self, method: str, url: str, headers: dict[str, str], content: bytes | None, limit: int, timeout: float) -> Response:
         out = Response(url=url, final=url)
-        host = urlsplit(url).netloc
+        host = split(url).netloc
         now = time.monotonic()
         if (until := self._rest.get(host, 0)) > now:
             await asyncio.sleep(min(until - now, 30))
         started = time.monotonic()
         try:
             real, pin_headers, extensions = await self._pinned(url)
-            sent = {"user-agent": self.agent, "accept": "*/*", **self.extra, **headers, **pin_headers}
+            sent = {"user-agent": self.agent, "accept": "*/*", **self.own(url), **headers, **pin_headers}
             async with self._gate, self._hosts[host]:
                 await self._pace.wait()
                 started = time.monotonic()
@@ -266,9 +280,16 @@ class Http:
         except (httpx.HTTPError, httpx.InvalidURL, ssl.SSLError, OSError, UnicodeError) as e:
             out.error = _error_code(e)
         out.ms = round((time.monotonic() - started) * 1000, 1)
-        if out.status in (429, 503) and (wait := out.header("retry-after")).isdigit():
-            self._rest[host] = time.monotonic() + min(int(wait), 30)
+        if out.status in (429, 503) and (wait := digits(out.header("retry-after"))):
+            self._rest[host] = time.monotonic() + min(wait, 30)
         return out
+
+    def next_hop(self, r: Response) -> str:
+        """Where this answer sends us, unless that is out of bounds; then the redirect is the result."""
+        if r.status not in (301, 302, 303, 307, 308) or not r.location:
+            return ""
+        target = join(r.final, r.location).partition("#")[0]
+        return target if target != r.final and (self.scope is None or self.scope.url(target)) else ""
 
     async def request(
         self,
@@ -289,11 +310,9 @@ class Http:
                 out = Response(url=url, final=current, error="scope")
                 break
             out = await self._once(method, current, headers or {}, content, limit, timeout or self.timeout)
-            if not (out.status in (301, 302, 303, 307, 308) and out.location and len(chain) < follow):
+            target = self.next_hop(out) if len(chain) < follow else ""
+            if not target:
                 break
-            target = urljoin(current, out.location)
-            if self.scope and not self.scope.url(target):
-                break  # report the redirect, do not walk out of the scope
             chain.append((current, out.status))
             if out.status == 303 or (out.status in (301, 302) and method == "POST"):
                 method, content = "GET", None
@@ -320,13 +339,14 @@ class Http:
         limit: int = 48 << 20,
     ) -> Response:
         out = Response(url=url, final=url, error="reset")
+        elsewhere = not any(PRIVATE.search(h) for h in headers or ())  # a key does not follow redirects
         for attempt in range(retries + 1):
             if attempt:
                 await asyncio.sleep(1.5 * attempt)
             out = Response(url=url, final=url)
             try:
                 with anyio.fail_after(timeout * 3):
-                    async with self._api.stream(method, url, params=params, headers=headers, json=data, content=content, timeout=timeout) as r:
+                    async with self._api.stream(method, url, params=params, headers=headers, json=data, content=content, timeout=timeout, follow_redirects=elsewhere) as r:
                         out.status, out.final = r.status_code, str(r.url)
                         out.headers = list(r.headers.multi_items())
                         parts, size = [], 0

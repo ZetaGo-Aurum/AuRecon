@@ -12,6 +12,7 @@ from typing import Any
 
 from aurecon.core import paths
 from aurecon.core.i18n import LANGUAGES, T, find, tr
+from aurecon.core.loose import proxy_url, split
 
 if sys.version_info >= (3, 11):
     import tomllib
@@ -30,7 +31,7 @@ SETTINGS: dict[str, tuple[Any, T]] = {
     "scan.user_agent": ("", T("Own User-Agent, empty = AuRecon")),
     "scan.robots": (True, T("Follow robots.txt while crawling")),
     "scan.mask_secrets": (True, T("Hide the middle of found secrets")),
-    "network.proxy": ("", T("HTTP proxy, e.g. http://127.0.0.1:8080")),
+    "network.proxy": ("", T("Proxy for web requests, e.g. http://127.0.0.1:8080 or socks5://127.0.0.1:1080")),
     "network.resolvers": ([], T("DNS servers, empty = system")),
     "network.doh": ("auto", T("DNS over HTTPS")),
     "network.doh_url": ("https://cloudflare-dns.com/dns-query", T("DNS over HTTPS server")),
@@ -94,6 +95,10 @@ def _coerce(name: str, value: Any) -> Any:
         text = find(text) or text
     if name in CHOICES and text not in CHOICES[name]:
         raise ConfigError(f"{name}: {', '.join(CHOICES[name])}")
+    if name == "network.proxy" and text and not (text := proxy_url(text)):
+        raise ConfigError(f"{name}: http://127.0.0.1:8080, socks5://127.0.0.1:1080")
+    if name == "network.doh_url" and not split(text).hostname:
+        raise ConfigError(f"{name}: {default}")
     return text
 
 

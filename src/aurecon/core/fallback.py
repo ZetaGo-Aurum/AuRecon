@@ -17,13 +17,14 @@ import shutil
 import socket
 import subprocess
 import time
-from collections.abc import AsyncIterable, AsyncIterator, Iterable
+from collections.abc import AsyncGenerator, AsyncIterable, AsyncIterator, Iterable
 from pathlib import Path
 from typing import Any
 
 from aurecon import USER_AGENT
-from aurecon.core.aio import TIMEOUTS, pool
+from aurecon.core.aio import TIMEOUTS, Crew, pool
 from aurecon.core.http import Http, lenient_tls, title_of
+from aurecon.core.loose import digits
 from aurecon.core.text import clean
 
 Event = dict[str, Any]
@@ -77,8 +78,8 @@ def _classify(data: bytes) -> Event:
     text = data.decode("latin-1")
     if text.startswith("HTTP/"):
         head, _, body = text.partition("\r\n\r\n")
-        server = re.search(r"(?im)^server:\s*(.+?)\s*$", head)
-        out: Event = {"service": "http", "status": int(head.split()[1]) if len(head.split()) > 1 and head.split()[1].isdigit() else 0}
+        server = re.search(r"(?im)^server:[ \t]{0,9}(\S.{0,200})", head)
+        out: Event = {"service": "http", "status": digits(head.partition(" ")[2][:3])}
         out["title"] = title_of(body)
         if server:
             product, _, version = server.group(1).split(" ")[0].partition("/")
@@ -221,7 +222,7 @@ async def _ping(options: dict[str, Any], lines: Lines) -> AsyncIterator[Event]:
     async def one(ip: str) -> Event | None:
         argv = ["ping", "-n", "1", "-w", str(wait * 1000), ip] if os.name == "nt" else ["ping", "-c", "1", "-W", str(wait), ip]
         text = await output(*argv, timeout=wait + 2)
-        m = re.search(r"(?i)ttl[=:](\d+).*?[=<]([\d.]+) ?ms|[=<]([\d.]+) ?ms.*?ttl[=:](\d+)", text)
+        m = re.search(r"(?i)ttl[=:](\d{1,3}).{0,80}?[=<]([\d.]{1,9}) ?ms|[=<]([\d.]{1,9}) ?ms.{0,80}?ttl[=:](\d{1,3})", text)
         if not m:
             return None
         return {"t": "ping", "ip": ip, "ms": float(m.group(2) or m.group(3)), "ttl": int(m.group(1) or m.group(4))}
@@ -254,7 +255,7 @@ async def _iface(_options: dict[str, Any], _lines: Lines) -> AsyncIterator[Event
 
 async def _neigh(_options: dict[str, Any], _lines: Lines) -> AsyncIterator[Event]:
     text = await output("arp", "-a")
-    for m in re.finditer(r"\(?(\d+\.\d+\.\d+\.\d+)\)?\s+(?:at\s+)?((?:[0-9a-fA-F]{1,2}[:-]){5}[0-9a-fA-F]{1,2})", text):
+    for m in re.finditer(r"\b(\d{1,3}(?:\.\d{1,3}){3})\)?\s{1,30}(?:at )?((?:[0-9a-fA-F]{1,2}[:-]){5}[0-9a-fA-F]{1,2})", text):
         mac = ":".join(p.zfill(2) for p in re.split("[:-]", m.group(2).lower()))
         if mac not in ("ff:ff:ff:ff:ff:ff", "00:00:00:00:00:00"):
             yield {"t": "neigh", "ip": m.group(1), "mac": mac, "iface": ""}
@@ -268,7 +269,7 @@ def hops(text: str, target: str) -> list[Event]:
         if not (m := re.match(r"\s*(\d+)\??:?\s+(.*)", line)):
             continue
         ip = re.search(r"(?<![\d.])(\d{1,3}(?:\.\d{1,3}){3})(?![\d.])", m[2])
-        ms = re.search(r"<?([\d.]+) ?ms", m[2])
+        ms = re.search(r"<?([\d.]{1,9}) ?ms", m[2])
         ttl = int(m[1])
         if ttl not in out or (ip and not out[ttl]["ip"]):
             out[ttl] = {"t": "hop", "ttl": ttl, "ip": ip[1] if ip else None, "ms": float(ms[1]) if ms else None, "reached": ip is not None and ip[1] == target}
@@ -296,31 +297,22 @@ async def _trace(options: dict[str, Any], _lines: Lines) -> AsyncIterator[Event]
 # ---- bulk HTTP --------------------------------------------------------------
 
 
-async def http(options: dict[str, Any], lines: AsyncIterable[str], client: Http) -> AsyncIterator[Event]:
+async def http(options: dict[str, Any], lines: AsyncIterable[str], client: Http) -> AsyncGenerator[Event, None]:
     show = int(options.get("body", 0))
     limit = int(options.get("max_body", 2 << 20))
     down: dict[str, int] = {}
 
     async def one(line: str) -> Event:
-        job: dict[str, Any] = json.loads(line) if line.startswith("{") else {"url": line.split(" ")[-1], "method": line.split(" ")[0] if " " in line else None}
+        job = json.loads(line)
         host = job["url"].split("/")[2]
         event: Event = {"t": "http", "url": job["url"], "id": job.get("id")}
         if down.get(host, 0) >= 6:
             return event | {"err": "host_down"}
-        r = await client.request(
-            job["url"],
-            job.get("method") or options.get("method", "GET"),
-            headers={**(options.get("headers") or {}), **job.get("headers", {}), **({"host": job["host"]} if job.get("host") else {})},
-            content=(job.get("data") or "").encode() or None,
-            follow=int(options.get("follow", 0)),
-            limit=limit,
-            timeout=int(options.get("timeout", 10_000)) / 1000,
-        )
+        r = await client.get(job["url"], headers=job["headers"], follow=0, limit=limit, timeout=int(options.get("timeout", 10_000)) / 1000)
         down[host] = down.get(host, 0) + 1 if r.error else -(1 << 30)
         event |= {
             "final": r.final, "status": r.status, "ver": r.version, "ms": r.ms, "ip": r.ip, "len": r.length, "words": r.words,
             "lines": r.lines, "hash": r.hash, "title": r.title, "loc": r.location, "headers": r.headers, "trunc": r.truncated,
-            "chain": [{"url": u, "status": s} for u, s in r.chain],
         }  # fmt: skip
         if r.error:
             event["err"] = r.error
@@ -328,35 +320,34 @@ async def http(options: dict[str, Any], lines: AsyncIterable[str], client: Http)
             event["body"] = r.text[:show]
         return event
 
-    async def workers() -> AsyncIterator[Event]:
-        width = int(options.get("concurrency", 40))
-        queue: asyncio.Queue[str | None] = asyncio.Queue(width * 2)
-        results: asyncio.Queue[Event | None] = asyncio.Queue()
+    width = int(options.get("concurrency", 40))
+    queue: asyncio.Queue[str | None] = asyncio.Queue(width * 2)
+    results: asyncio.Queue[Event | None] = asyncio.Queue()
 
-        async def feed() -> None:
-            async for line in lines:
-                await queue.put(line)
-            for _ in range(width):
-                await queue.put(None)
+    async def feed() -> None:
+        async for line in lines:
+            await queue.put(line)
+        for _ in range(width):
+            await queue.put(None)
 
-        async def work() -> None:
-            while (line := await queue.get()) is not None:
-                await results.put(await one(line))
-            await results.put(None)
+    async def work() -> None:
+        while (line := await queue.get()) is not None:
+            await results.put(await one(line))
 
-        tasks = [asyncio.ensure_future(feed()), *(asyncio.ensure_future(work()) for _ in range(width))]
+    async def everybody() -> None:
         try:
-            left = width
-            while left:
-                event = await results.get()
-                if event is None:
-                    left -= 1
-                else:
-                    yield event
+            async with Crew() as crew:
+                crew.start(feed())
+                for _ in range(width):
+                    crew.start(work())
         finally:
-            for t in tasks:
-                t.cancel()
-            await asyncio.gather(*tasks, return_exceptions=True)
+            results.put_nowait(None)
 
-    async for event in workers():
-        yield event
+    crowd = asyncio.ensure_future(everybody())
+    try:
+        while (event := await results.get()) is not None:
+            yield event
+        await crowd  # raises what went wrong
+    finally:
+        crowd.cancel()
+        await asyncio.gather(crowd, return_exceptions=True)

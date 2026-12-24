@@ -13,6 +13,7 @@ from typing import Any
 from aurecon.core import paths
 from aurecon.core.models import ScanResult
 from aurecon.core.score import score
+from aurecon.core.text import to_json
 
 _SCHEMA = """
 create table if not exists scans (
@@ -36,7 +37,7 @@ class Store:
         return db
 
     def save(self, r: ScanResult) -> None:
-        body = zlib.compress(json.dumps(r.to_dict(), ensure_ascii=False, default=str).encode(), 6)
+        body = zlib.compress(to_json(r.to_dict()).encode(), 6)
         row = (
             r.id, r.target, r.kind, r.profile, r.status, r.started, r.finished, score(r).points,
             json.dumps(r.counts()), json.dumps(r.severities()), body,

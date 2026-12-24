@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import base64
 import functools
+import ipaddress
 import os
 import re
 import socket
@@ -12,9 +13,10 @@ import ssl
 import struct
 import zlib
 from dataclasses import dataclass
-from urllib.parse import unquote, urlsplit
+from urllib.parse import unquote
 
 from aurecon.core.http import lenient_tls, strict_tls
+from aurecon.core.loose import split
 from aurecon.core.paths import package_data
 from aurecon.core.proxy import Proxies
 from aurecon.core.targets import is_ip
@@ -26,13 +28,14 @@ def dial(host: str, port: int, timeout: float, proxies: Proxies | None = None) -
     proxy = proxies.for_url(f"https://{name}:{port}/") if proxies else ""
     if not proxy:
         return socket.create_connection((host, port), timeout)
-    via = urlsplit(proxy)
-    s = socket.create_connection((via.hostname or "", via.port or 80), timeout)
+    via = split(proxy)
+    user, password = unquote(via.username or ""), unquote(via.password or "")
+    s = socket.create_connection((via.hostname or "", via.port or (1080 if via.scheme == "socks5" else 80)), timeout)
     try:
-        auth = ""
-        if via.username:
-            pair = f"{unquote(via.username)}:{unquote(via.password or '')}".encode()
-            auth = f"Proxy-Authorization: Basic {base64.b64encode(pair).decode()}\r\n"
+        if via.scheme == "socks5":
+            _socks(s, host, port, user, password)
+            return s
+        auth = f"Proxy-Authorization: Basic {base64.b64encode(f'{user}:{password}'.encode()).decode()}\r\n" if user else ""
         s.sendall(f"CONNECT {name}:{port} HTTP/1.1\r\nHost: {name}:{port}\r\n{auth}\r\n".encode())
         head = b""
         while not head.endswith(b"\r\n\r\n"):
@@ -46,6 +49,38 @@ def dial(host: str, port: int, timeout: float, proxies: Proxies | None = None) -
     except BaseException:
         s.close()
         raise
+
+
+def _socks(s: socket.socket, host: str, port: int, user: str, password: str) -> None:
+    """The greeting of SOCKS5 (RFC 1928 and 1929). The proxy looks the name up."""
+
+    def read(size: int) -> bytes:
+        data = b""
+        while len(data) < size:
+            if not (chunk := s.recv(size - len(data))):
+                raise ConnectionError("proxy closed the connection")
+            data += chunk
+        return data
+
+    def counted(text: bytes) -> bytes:
+        return bytes([len(text[:255])]) + text[:255]
+
+    s.sendall(b"\x05\x02\x00\x02" if user else b"\x05\x01\x00")
+    if (way := read(2)[1]) == 2:
+        s.sendall(b"\x01" + counted(user.encode()) + counted(password.encode()))
+        way = read(2)[1]
+    if way:
+        raise ConnectionError("proxy wants other credentials")
+    if is_ip(host):
+        packed = ipaddress.ip_address(host).packed
+        where = (b"\x01" if len(packed) == 4 else b"\x04") + packed
+    else:
+        where = b"\x03" + counted(host.encode())
+    s.sendall(b"\x05\x01\x00" + where + struct.pack("!H", port))
+    if code := (answer := read(4))[1]:
+        raise ConnectionError(f"proxy cannot connect ({code})")
+    read({1: 4, 4: 16}.get(answer[3]) or read(1)[0])  # the address it uses itself
+    read(2)
 
 
 @dataclass(slots=True)

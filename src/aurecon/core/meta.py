@@ -115,8 +115,8 @@ def _exif(data: bytes, m: Metadata) -> None:
 def _xmp(text: str, m: Metadata) -> None:
     def first(*names: str) -> str:
         for name in names:
-            found = re.search(rf"<{name}[^>]*>(.{{1,2000}}?)</{name}>", text, re.DOTALL) or re.search(rf"\b{name}=\"([^\"]{{1,300}})\"", text)
-            if found and (value := html.unescape(re.sub(r"<[^>]+>", " ", found.group(1))).strip()):
+            found = re.search(rf"<{name}[^<>]{{0,300}}>(.{{1,2000}}?)</{name}>", text, re.DOTALL) or re.search(rf"\b{name}=\"([^\"]{{1,300}})\"", text)
+            if found and (value := html.unescape(re.sub(r"<[^<>]+>", " ", found.group(1))).strip()):
                 return value
         return ""
 
@@ -281,7 +281,7 @@ def _zip(data: bytes, m: Metadata) -> None:
             return z.read(name).decode("utf-8", "replace") if info.file_size < 4 << 20 else ""
 
         def tag(text: str, *tags: str) -> str:
-            found = next((x for t in tags if (x := re.search(rf"<(?:\w+:)?{t}[^>]*>([^<]{{1,400}})</", text))), None)
+            found = next((x for t in tags if (x := re.search(rf"<(?:\w{{1,20}}:)?{t}[^<>]{{0,300}}>([^<]{{1,400}})</", text))), None)
             return html.unescape(found.group(1)) if found else ""
 
         if "docProps/core.xml" in names:

@@ -64,7 +64,7 @@ async def lan(ctx: Context) -> None:
             live.setdefault(e["ip"], {})["mac"] = e["mac"]
 
     if ctx.contact >= Contact.ACTIVE:
-        ips = [str(ip) for net in nets for ip in net.hosts()][:2048]
+        ips = [ip for net in nets for ip in map(str, net.hosts()) if not ctx.scope.banned(ip)][:2048]
         for ip in ips:
             ctx.scope.allow_address(ip)
         total = len(ips)

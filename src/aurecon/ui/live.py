@@ -16,7 +16,7 @@ from rich.text import Text
 from aurecon.core.i18n import tr
 from aurecon.core.models import ModuleState, ScanResult, Severity
 from aurecon.core.plan import KINDS, Plan
-from aurecon.core.text import human_time, json_line
+from aurecon.core.text import human_time, to_json
 from aurecon.report.words import number
 from aurecon.ui import render
 from aurecon.ui.theme import glyphs
@@ -156,5 +156,5 @@ class Stream(View):
         super().__call__(event)
         if event["type"] == "module" and event["module"].status == "running" and event["module"].done:
             return  # progress ticks are for eyes only
-        sys.stdout.write(json_line(plain(event)) + "\n")
+        sys.stdout.write(to_json(plain(event)) + "\n")
         sys.stdout.flush()

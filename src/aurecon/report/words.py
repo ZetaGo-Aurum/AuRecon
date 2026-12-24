@@ -4,9 +4,9 @@
 from __future__ import annotations
 
 from typing import Any
-from urllib.parse import urlsplit
 
 from aurecon.core.i18n import T, number, tr
+from aurecon.core.loose import split
 from aurecon.core.models import Asset, Severity
 from aurecon.core.text import clean, human_bytes
 
@@ -137,7 +137,7 @@ def short(asset: Asset, limit: int = 90) -> str:
         return clean(d.get("ssid") or tr("(hidden)"), limit)
     if asset.kind == "form":
         method, _, url = v.partition(" ")
-        return clean(f"{method} {urlsplit(url).path or '/'}", limit)
+        return clean(f"{method} {split(url).path or '/'}", limit)
     if asset.kind == "account":
         return clean(d.get("network") or v, limit)
     return clean(v, limit)

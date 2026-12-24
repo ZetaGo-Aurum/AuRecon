@@ -9,6 +9,10 @@ aurecon config unset proxy
 aurecon config path                     # letak berkasnya
 ```
 
+Proxy boleh HTTP atau SOCKS5, seperti Tor (`socks5://127.0.0.1:9050`) atau `ssh -D`. Proxy
+membawa permintaan web dan TLS; DNS dan pemindaian port keluar langsung, jadi proxy saja
+tidak menyembunyikan Anda.
+
 Semua pengaturan juga bisa datang dari environment, praktis untuk container:
 `AURECON_SCAN_PROFILE=quick aurecon example.com`.
 

@@ -9,6 +9,8 @@ aurecon config unset proxy
 aurecon config path                     # 文件在哪里
 ```
 
+代理可以是 HTTP 或 SOCKS5，例如 Tor（`socks5://127.0.0.1:9050`）或 `ssh -D`。代理只转发网页请求和 TLS；DNS 和端口扫描会直接发出，所以光有代理并不能隐藏您。
+
 每项设置也可以来自环境变量，这在容器中很方便：`AURECON_SCAN_PROFILE=quick aurecon example.com`。
 
 只在一次运行中使用另一种语言：`aurecon --lang fr example.com`。阿拉伯语和印地语在网页界面中显示效果最好，因为许多终端无法把它们的字母连起来。

@@ -24,12 +24,15 @@
 
 ## Derrière une connexion
 
-Donnez à AuRecon la session de votre navigateur. Il n'envoie jamais cet en-tête à un autre
-hôte.
+Donnez à AuRecon la session de votre navigateur :
 
 ```
 aurecon https://app.example.com -H 'Cookie: session=...' --exclude /logout
 ```
+
+Cookies, jetons et clés ne vont qu'à l'hôte que vous nommez, et en HTTP non chiffré
+seulement si vous écrivez vous-même `http://`. Les autres en-têtes, comme le
+`X-Bug-Bounty` que demandent certains programmes, vont à tous les hôtes du périmètre.
 
 Les liens qui ressemblent à « se déconnecter » ou « supprimer » sont de toute façon laissés
 tranquilles.
@@ -41,6 +44,11 @@ aurecon example.com --include example.net --exclude shop.example.com --exclude '
 ```
 
 Tout ce qui sort du domaine de la cible est noté mais jamais visité, sauf si vous l'incluez.
+
+`--exclude` accepte des hôtes avec tout ce qui est en dessous, des chemins et des réseaux
+comme `10.0.0.0/28`. Les noms qui mènent à un réseau privé sont eux aussi notés sans être
+visités : vus de chez vous, ils désignent peut-être votre propre routeur. Si vous analysez
+depuis l'intérieur, ajoutez-les avec `--include`.
 
 ## Plus lentement ou plus vite
 

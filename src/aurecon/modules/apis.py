@@ -7,14 +7,15 @@ import asyncio
 import json
 import re
 from typing import Any
-from urllib.parse import urljoin, urlsplit
 
 from aurecon.core.http import Response
 from aurecon.core.i18n import T, tr
+from aurecon.core.loose import join, listed, mapping, split
 from aurecon.core.models import Asset, Contact
 from aurecon.core.registry import module
 from aurecon.core.scan import Context
 from aurecon.modules.content import DESTRUCTIVE, Missing
+from aurecon.modules.crawl import EMAIL
 from aurecon.modules.subdomains import late
 
 DOCUMENTS = (
@@ -77,13 +78,13 @@ class Reader:
             text = r.text
             if not re.search(r"(?m)^(?:openapi|swagger)\s*:", text[:5000]):
                 return False
-            data = {"paths": yaml_paths(text), "info": {"title": (re.search(r"(?m)^\s+title\s*:\s*['\"]?([^'\"\n]+)", text) or ["", ""])[1]}}
+            data = {"paths": yaml_paths(text), "info": {"title": (re.search(r"(?m)^[ \t]{1,9}title[ \t]{0,9}:[ \t]{0,9}['\"]?([^'\"\n]{1,200})", text) or ["", ""])[1]}}
         elif not (("openapi" in data or "swagger" in data) and isinstance(data.get("paths"), dict)):
             return False
         if r.hash in self.seen:
             return True
         self.seen.add(r.hash)
-        info: dict[str, Any] = given if isinstance(given := data.get("info"), dict) else {}
+        info = mapping(data.get("info"))
         bases = self._bases(site, r, data)
         secured = bool(data.get("security"))
         operations = open_operations = 0
@@ -97,19 +98,17 @@ class Reader:
                     continue
                 operations += 1
                 methods.append(verb.upper())
-                tags.update(str(t) for t in operation.get("tags") or ())
+                tags.update(str(t) for t in listed(operation.get("tags")))
                 needs = operation.get("security", secured or None)
                 if not needs:
                     open_operations += 1
                     public = True
-                for p in (*(operation.get("parameters") or ()), *(item.get("parameters") or ())):
-                    if isinstance(p, dict) and p.get("name"):
+                for p in map(mapping, listed(operation.get("parameters")) + listed(item.get("parameters"))):
+                    if p.get("name"):
                         params.append(str(p["name"])[:60])
-                body = operation.get("requestBody")
-                if isinstance(body, dict):
-                    params += self._body_fields(data, body)
+                params += self._body_fields(data, mapping(operation.get("requestBody")))
             asset = ctx.add(
-                "endpoint", f"{bases[0]}{re.sub(r'{[^}]*}', '{}', str(path))}", self._site_of(bases[0], site), source="openapi", via="openapi", methods=methods,
+                "endpoint", f"{bases[0]}{re.sub(r'{[^{}]*}', '{}', str(path))}", self._site_of(bases[0], site), source="openapi", via="openapi", methods=methods,
                 params=sorted(set(params))[:60], tags=sorted(tags)[:5], open=public or None,
             )  # fmt: skip
             for name in set(params):
@@ -119,24 +118,24 @@ class Reader:
         page = ctx.add("url", r.final, site, status=r.status, type="openapi", title=str(info.get("title") or "OpenAPI"), version=str(info.get("version") or ""), operations=operations)
         shown = tr("{title}: {count} operations, {open} without declared authorisation", title=info.get('title') or 'API', count=operations, open=open_operations)
         ctx.find("api-docs", page, f"{r.final} ({shown})", confidence="certain", count=operations)
-        for mail in re.findall(r"[\w.+-]+@[\w-]+\.[\w.-]+", json.dumps(info))[:3]:
+        for mail in EMAIL.findall(json.dumps(info))[:3]:
             ctx.add("email", mail.lower().rstrip("."), ctx.root, page=r.final)
         return True
 
     def _bases(self, site: Asset, r: Response, data: dict[str, Any]) -> list[str]:
         out = []
-        for server in data.get("servers") or ():
-            url = str(server.get("url", "")) if isinstance(server, dict) else ""
+        for server in map(mapping, listed(data.get("servers"))):
+            url = str(server.get("url") or "")
             if url and "{" not in url:
-                out.append(urljoin(r.final, url).rstrip("/"))
+                out.append(join(r.final, url).rstrip("/"))
         if data.get("host"):  # Swagger 2
-            scheme = (data.get("schemes") or [urlsplit(r.final).scheme])[0]
+            scheme = (listed(data.get("schemes")) or [split(r.final).scheme])[0]
             out.append(f"{scheme}://{data['host']}{str(data.get('basePath') or '').rstrip('/')}")
         elif data.get("basePath"):
             out.append(f"{site.value}{str(data['basePath']).rstrip('/')}")
         good = []
         for url in out:
-            host = urlsplit(url).hostname or ""
+            host = split(url).hostname or ""
             if self.ctx.scope.host(host):
                 self.names.add(host)
                 good.append(url)
@@ -150,29 +149,29 @@ class Reader:
 
     @staticmethod
     def _body_fields(data: dict[str, Any], body: dict[str, Any]) -> list[str]:
-        for content in (body.get("content") or {}).values():
-            schema = content.get("schema") if isinstance(content, dict) else None
-            if isinstance(schema, dict) and "$ref" in schema:
-                node: Any = data
+        for content in mapping(body.get("content")).values():
+            schema = mapping(mapping(content).get("schema"))
+            if "$ref" in schema:
+                node = data
                 for part in str(schema["$ref"]).lstrip("#/").split("/"):
-                    node = node.get(part) if isinstance(node, dict) else None
+                    node = mapping(node.get(part))
                 schema = node
-            if isinstance(schema, dict) and isinstance(schema.get("properties"), dict):
-                return [str(k)[:60] for k in schema["properties"]][:40]
+            if fields := mapping(schema.get("properties")):
+                return [str(k)[:60] for k in fields][:40]
         return []
 
     # ---- other descriptions --------------------------------------------------------
 
     def wordpress(self, site: Asset, r: Response) -> bool:
-        data = r.json()
-        if not (isinstance(data, dict) and isinstance(data.get("routes"), dict) and "namespaces" in data):
+        data = mapping(r.json())
+        if not (isinstance(data.get("routes"), dict) and "namespaces" in data):
             return False
         for route, item in list(data["routes"].items())[:3000]:
             path = re.sub(r"\(\?P<\w+>(?:[^()]|\([^()]*\))*\)", "{}", str(route))
-            methods = [m for m in (item.get("methods") or ()) if isinstance(m, str)] if isinstance(item, dict) else []
+            methods = [m for m in listed(mapping(item).get("methods")) if isinstance(m, str)]
             self.ctx.add("endpoint", f"{site.value}/wp-json{path}", site, source="wp-json", via="wp-json", methods=methods[:6])
             self.found += 1
-        for name in data["namespaces"]:
+        for name in listed(data["namespaces"]):
             plugin = str(name).split("/")[0]
             if plugin not in ("wp", "oembed", "wp-site-health", "wp-block-editor"):
                 self.ctx.add("tech", f"WordPress: {plugin}", site, category="plugin", evidence="wp-json")
@@ -182,7 +181,7 @@ class Reader:
         if "<edmx:Edmx" not in r.text[:2000]:
             return False
         base = r.final.rsplit("$metadata", 1)[0].rstrip("/")
-        sets = re.findall(r"<(?:EntitySet|FunctionImport|ActionImport)[^>]+Name=\"([^\"]+)\"", r.text)
+        sets = re.findall(r"<(?:EntitySet|FunctionImport|ActionImport)[^<>]{1,300}Name=\"([^\"]{1,200})\"", r.text)
         for name in sets[:1000]:
             self.ctx.add("endpoint", f"{base}/{name}", site, source="odata", via="odata")
         self.found += len(sets)
@@ -194,11 +193,11 @@ class Reader:
         text = r.text
         if not re.search(r"swagger-ui|SwaggerUIBundle|redoc|openapi|scalar", text, re.IGNORECASE):
             return
-        for src in re.findall(r"src=[\"']([^\"']*(?:swagger-initializer|swagger-ui-init|init)[^\"']*\.js)", text):
-            answer = await self.ctx.http.get(urljoin(r.final, src))
+        for src in re.findall(r"src=[\"']([^\"']{0,200}init[^\"']{0,60}\.js)", text):
+            answer = await self.ctx.http.get(join(r.final, src))
             text += answer.text if answer.status == 200 else ""
         for ref in dict.fromkeys(re.findall(r"(?:\burl|spec-url|data-url|specUrl|configUrl)[\"']?\s*[:=]\s*[\"']([^\"']{3,300})[\"']", text)):
-            url = urljoin(r.final, ref)
+            url = join(r.final, ref)
             if self.ctx.scope.url(url) and "petstore" not in url:
                 answer = await self.ctx.http.get(url, limit=20 << 20)
                 if answer.status == 200:
@@ -206,7 +205,7 @@ class Reader:
         if m := re.search(r"[\"']swaggerDoc[\"']\s*:\s*", text):  # the document itself is embedded
             try:
                 data, _ = json.JSONDecoder().raw_decode(text[m.end() :])
-            except ValueError:
+            except (ValueError, RecursionError):
                 return
             embedded = Response(url=r.url, final=r.final, status=200, headers=[("content-type", "application/json")], body=json.dumps(data).encode())
             self.openapi(site, embedded.finish())
@@ -217,30 +216,29 @@ class Reader:
         ctx = self.ctx
         headers = {"content-type": "application/json", "accept": "application/json"}
 
-        async def ask(query: str) -> Any:
+        async def ask(query: str) -> dict[str, Any]:
             r = await ctx.http.request(url, "POST", headers=headers, content=json.dumps({"query": query}).encode(), limit=20 << 20, follow=0)
-            data = r.json()
-            return data if isinstance(data, dict) else {}
+            return mapping(r.json())
 
         first = await ask("query A{__typename}")
         errors = json.dumps(first.get("errors", "")) if "errors" in first else ""
-        alive = isinstance(first.get("data"), dict) and "__typename" in first["data"]
+        alive = "__typename" in mapping(first.get("data"))
         if not alive and not re.search(r"GRAPHQL|graphql|must provide|Cannot query|syntax error|persisted", errors, re.IGNORECASE):
             return False
         page = ctx.add("endpoint", url, site, source="graphql", via="graphql", methods=["POST"], graphql=True)
-        schema = ((await ask(INTROSPECTION)).get("data") or {}).get("__schema")
-        if not isinstance(schema, dict):
+        schema = mapping(mapping((await ask(INTROSPECTION)).get("data")).get("__schema"))
+        if not schema:
             page.data["introspection"] = False
             return True
-        types = [t for t in schema.get("types") or () if isinstance(t, dict) and not str(t.get("name", "")).startswith("__")]
-        table = {t.get("name"): t for t in types}
+        types = [t for t in map(mapping, listed(schema.get("types"))) if t and not str(t.get("name", "")).startswith("__")]
+        table = {str(t.get("name")): t for t in types}
         page.data["introspection"] = True
         for kind, key in (("query", "queryType"), ("mutation", "mutationType"), ("subscription", "subscriptionType")):
-            root = table.get((schema.get(key) or {}).get("name")) or {}
-            names = [f for f in root.get("fields") or () if isinstance(f, dict)]
+            root = table.get(str(mapping(schema.get(key)).get("name")), {})
+            names = [f for f in map(mapping, listed(root.get("fields"))) if f]
             page.data[kind] = [str(f.get("name")) for f in names][:500]
             for f in names[:1000]:
-                args = [str(a.get("name")) for a in f.get("args") or () if isinstance(a, dict)]
+                args = [str(a.get("name")) for a in map(mapping, listed(f.get("args")))]
                 ctx.add("endpoint", f"{url}#{kind}.{f.get('name')}", page, source="graphql", via="graphql", params=args[:40], methods=[kind])
                 self.found += 1
         ctx.find("graphql-introspection", page, url, confidence="certain", count=len(types))
@@ -291,11 +289,11 @@ async def well_known(ctx: Context, site: Asset) -> None:
         if r.status != 200 or not (text.startswith(("{", "[")) or text.lower().startswith("version")):
             continue
         ctx.add("url", r.url, site, source="well-known", status=200, type=r.ctype, title=WELL_KNOWN[name], length=r.length)
-        data = r.json()
-        if name in ("openid-configuration", "oauth-authorization-server") and isinstance(data, dict):
+        data = mapping(r.json())
+        if name in ("openid-configuration", "oauth-authorization-server") and data:
             for key, value in data.items():
                 if key.endswith(("_endpoint", "_uri")) and isinstance(value, str) and value.startswith("http"):
-                    host = urlsplit(value).hostname or ""
+                    host = split(value).hostname or ""
                     if ctx.scope.host(host):
                         ctx.add("endpoint", value, site, source="oidc", via="oidc")
                     else:
@@ -333,14 +331,14 @@ async def endpoints(ctx: Context) -> None:
     total = sum(map(len, by_site.values()))
     for base, group in by_site.items():
         missing = Missing(f"{base}/")
-        folders = {"", *("/".join(urlsplit(e.value).path.strip("/").split("/")[:1]) for e in group if urlsplit(e.value).path.count("/") > 1)}
+        folders = {"", *("/".join(split(e.value).path.strip("/").split("/")[:1]) for e in group if split(e.value).path.count("/") > 1)}
         questions = {f"{base}/{f + '/' if f else ''}{name}": name for f in sorted(folders)[:20] for _, name in missing.questions([""])}
         async for r in ctx.engine.fetch(ctx.http, list(questions), retries=0):
             if not r.error:
                 missing.learn(r, questions[r.url])
         urls = {e.value.replace("{}", "1"): e for e in group[: 400 if ctx.profile.level < 3 else 5000]}
         reflecting: list[Asset] = []
-        async for r in ctx.engine.fetch(ctx.http, list(urls), retries=0, max_body=512 << 10, headers={**ctx.http.extra, "origin": STRANGER}):
+        async for r in ctx.engine.fetch(ctx.http, list(urls), retries=0, max_body=512 << 10, headers={"origin": STRANGER}):
             done += 1
             if done % 25 == 0:
                 ctx.progress(done, total)

@@ -50,7 +50,8 @@ async def shots(ctx: Context) -> None:
         ctx.log("info", tr("no Chrome, Chromium or Edge found, screenshots left out"))
         return
     folder = paths.ensure(paths.data_dir() / "shots" / ctx.result.id)
-    sites = [s for s in ctx.result.of("site") if not s.data.get("twin") and int(s.data.get("status", 0)) < 500][: max(8, ctx.limit("sites"))]
+    # A redirect that nobody followed leads out of the scope, and the browser would go there.
+    sites = [s for s in ctx.result.of("site") if not s.data.get("twin") and int(s.data.get("status", 0)) // 100 in (2, 4)][: max(8, ctx.limit("sites"))]
     gate = asyncio.Semaphore(2)
     done = 0
 
@@ -65,8 +66,11 @@ async def shots(ctx: Context) -> None:
             ]  # fmt: skip
             if sys.platform != "win32" and paths.is_root():
                 argv.append("--no-sandbox")  # Chrome refuses to start as root without it
+            if closed := [name for _, name, path in ctx.scope.closed if name and not path]:
+                argv.append("--host-resolver-rules=" + ",".join(f"MAP {x} ~NOTFOUND" for name in closed for x in (name, f"*.{name}")))
             if proxy := ctx.http.proxies.for_url(site.value):
-                argv.append(f"--proxy-server={proxy}")
+                scheme, _, rest = proxy.partition("://")
+                argv.append(f"--proxy-server={scheme}://{rest.rpartition('@')[2]}")  # it takes no password, and arguments are public
             process = await asyncio.create_subprocess_exec(*argv, site.value, stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
             try:
                 await asyncio.wait_for(process.wait(), 40)

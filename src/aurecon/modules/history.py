@@ -4,13 +4,13 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import re
 from collections import Counter
-from urllib.parse import parse_qsl, unquote, urlsplit
+from urllib.parse import parse_qsl, unquote
 
 from aurecon.core.aio import TIMEOUTS
 from aurecon.core.i18n import T, tr
+from aurecon.core.loose import mapping, parse, split
 from aurecon.core.models import Contact
 from aurecon.core.registry import module
 from aurecon.core.scan import Context
@@ -27,7 +27,7 @@ JUICY = re.compile(
 
 def shape(url: str) -> str:
     """URLs that differ only in numbers or parameter values share a shape."""
-    parts = urlsplit(url)
+    parts = split(url)
     path = re.sub(r"(?<=/)(?:\d+|[0-9a-f]{8,}|[0-9a-f-]{36})(?=/|$)", "{id}", parts.path, flags=re.IGNORECASE)
     path = re.sub(r"\d+", "0", path)
     keys = ",".join(sorted({k for k, _ in parse_qsl(parts.query, keep_blank_values=True)}))
@@ -53,7 +53,7 @@ async def _commoncrawl(ctx: Context, limit: int) -> list[str]:
         url = f"{index['cdx-api']}?url={ctx.target}&matchType=domain&output=json&fl=url&limit={limit}"
         r = await ctx.http.api(url, timeout=60, retries=1)
         if r.status == 200:
-            out += [json.loads(line).get("url", "") for line in r.text.splitlines() if line.startswith("{")]
+            out += [str(mapping(parse(line)).get("url") or "") for line in r.text.splitlines()]
     return out
 
 
@@ -104,12 +104,8 @@ async def history(ctx: Context) -> None:
         for i, raw in enumerate(urls):
             if i % 2000 == 0:
                 await asyncio.sleep(0)
-            try:
-                parts = urlsplit(raw.strip())
-                host = (parts.hostname or "").lower()
-                port = parts.port
-            except ValueError:
-                continue
+            parts = split(raw.strip())
+            host, port = parts.hostname or "", parts.port
             if parts.scheme not in ("http", "https") or not ctx.scope.host(host):
                 continue
             if host not in hosts:

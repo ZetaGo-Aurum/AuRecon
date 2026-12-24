@@ -16,12 +16,13 @@ from aurecon.core import paths
 from aurecon.core.config import Config
 from aurecon.core.dns import Resolver
 from aurecon.core.engine import Engine
-from aurecon.core.http import Http
+from aurecon.core.http import PRIVATE, Http
 from aurecon.core.i18n import tr
 from aurecon.core.models import Asset, Contact, Finding, ModuleState, ScanResult, Severity
 from aurecon.core.profiles import PROFILES, Profile
 from aurecon.core.registry import Module, select
 from aurecon.core.scope import Scope
+from aurecon.core.targets import is_private_target
 from aurecon.core.text import clean
 
 Event = dict[str, Any]
@@ -189,7 +190,8 @@ class Scan:
         self.options = dict(options or {})
         self.only, self.extra, self.skip = list(only), list(extra), list(skip)
         self.contact = self.profile.contact if contact is None else contact
-        self.result = ScanResult(target, kind, self.profile.name, version=__version__, options=self.options)
+        told = {k: v for k, v in self.options.items() if k != "headers"}  # those may hold a session
+        self.result = ScanResult(target, kind, self.profile.name, version=__version__, options=told)
         self.root = {"web": "domain", "ip": "ip", "net": "netblock", "wifi": "host", "lan": "host"}.get(kind, kind) + f":{target}"
         self.listeners: list[Listener] = list(listeners)
         self.shared: dict[str, Any] = {}  # bulky intermediate data that is not part of the result
@@ -265,9 +267,19 @@ class Scan:
 
     async def run(self) -> ScanResult:
         r = self.result
-        self.http = Http(self.cfg, self.scope, headers=self.options.get("headers"))
+        plain = str(self.options.get("url", "")).startswith("http://") or is_private_target(r.target)
+        self.http = Http(self.cfg, self.scope, headers=self.options.get("headers"), plain=plain)
         self.dns = Resolver(self.cfg, self.http)
         self.http.dns = self.dns
+        if broken := self.http.proxies.broken:
+            self.log("error", "scan", tr("cannot use the proxy {proxy}; write http://127.0.0.1:8080 or socks5://127.0.0.1:1080", proxy=broken.rpartition("@")[2]))
+        elif self.cfg.get("network.proxy"):
+            self.log("info", "scan", tr("the proxy carries web requests and TLS; DNS and port scans go out directly"))
+        if session := ", ".join(k for k in self.http.extra if PRIVATE.search(k)):
+            if r.kind == "net":
+                self.log("warn", "scan", tr("{names}: not sent, because a network is not one host", names=session))
+            else:
+                self.log("info", "scan", tr("{names}: sent to {host} only", names=session, host=r.target if plain else f"https://{r.target}"))
         kind, value = self.root.split(":", 1)
         r.assets[self.root] = Asset(kind, value, sources={"input"})
         self.index[kind].append(r.assets[self.root])
@@ -290,7 +302,6 @@ class Scan:
             await self.http.close()
             r.finished = time.time()
             r.status = "cancelled" if self._stopping else "done"
-            r.options = {k: v for k, v in r.options.items() if k != "headers"}  # may hold session cookies
             self.emit({"type": "done", "result": r})
         return r
 

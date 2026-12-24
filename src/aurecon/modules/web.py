@@ -9,11 +9,11 @@ import json
 import re
 from collections.abc import AsyncIterator
 from typing import Any
-from urllib.parse import urljoin, urlsplit
 
 from aurecon.core.aio import Crew
 from aurecon.core.http import Response
 from aurecon.core.i18n import T, tr
+from aurecon.core.loose import digits, join, origin, split
 from aurecon.core.mmh3 import favicon
 from aurecon.core.models import Asset, Contact, Severity
 from aurecon.core.paths import package_data
@@ -25,30 +25,24 @@ WEB_PORTS = (80, 443, 8080, 8443, 3000, 5000, 8000, 8081, 8888, 9000)
 NOT_WEB = {"mysql", "postgresql", "redis", "ssh", "ftp", "smtp", "imap", "imaps", "pop3", "pop3s", "smtps", "mongodb", "memcached", "rdp", "vnc", "telnet"}
 
 
-def origin(url: str) -> str:
-    parts = urlsplit(url)
-    port = parts.port
-    host = f"[{parts.hostname}]" if ":" in (parts.hostname or "") else parts.hostname
-    return f"{parts.scheme}://{host}" + ("" if port in (None, 443 if parts.scheme == "https" else 80) else f":{port}")
-
-
 def record_site(ctx: Context, r: Response) -> Asset | None:
     """Turns one answer into a site, or into a note that the host redirects."""
     asked, final = origin(r.url), origin(r.final)
-    host = urlsplit(asked).hostname or ""
+    host = split(asked).hostname or ""
     if asked != final:
         ctx.add(*ctx.host_key(host).split(":", 1), redirect=final)
         if asked.startswith("http://") and final == "https" + asked[4:]:
             ctx.shared.setdefault("https_only", set()).add(final)
-    if r.location and origin(urljoin(r.final, r.location)) != final:  # leaves the scope
-        ctx.add(*ctx.host_key(host).split(":", 1), redirect=urljoin(r.final, r.location)[:300])
-        ctx.add("external", urlsplit(urljoin(r.final, r.location)).hostname or "", ctx.host_key(host), via="redirect")
+    away = join(r.final, r.location) if r.location else ""
+    if away and origin(away) not in ("", final):  # leaves the scope
+        ctx.add(*ctx.host_key(host).split(":", 1), redirect=away[:300])
+        ctx.add("external", split(away).hostname or "", ctx.host_key(host), via="redirect")
     known = ctx.result.get("site", final)
     pages: dict[str, Response] = ctx.shared.setdefault("pages", {})
     if known and final in pages:
         return known
     pages[final] = r
-    home = urlsplit(final).hostname or ""
+    home = split(final).hostname or ""
     parent = f"ip:{home}" if is_ip(home) else ctx.host_key(home)
     # Hosts that show the very same page are aliases; one of them is analysed in full.
     twins: dict[tuple[int, str], str] = ctx.shared.setdefault("twins", {})
@@ -68,7 +62,7 @@ def record_site(ctx: Context, r: Response) -> Asset | None:
 async def probe(ctx: Context) -> None:
     limit = 400_000
     first = [str(ctx.options["url"])] if ctx.options.get("url") else []
-    first += [f"https://{ctx.target}/", f"http://{ctx.target}/"] if not (first and urlsplit(first[0]).port) else []
+    first += [f"https://{ctx.target}/", f"http://{ctx.target}/"] if not (first and split(first[0]).port) else []
     shown = [u.replace(ctx.target, f"[{ctx.target}]") if ":" in ctx.target else u for u in first]
     for r in await asyncio.gather(*(ctx.http.get(u, limit=limit) for u in shown)):
         if not r.error:
@@ -182,9 +176,13 @@ def signatures() -> list[Signature]:
     return [Signature(x) for x in json.loads((package_data() / "tech.json").read_text("utf-8"))["products"]]
 
 
-_SCRIPT = re.compile(r"<script[^>]+src\s*=\s*[\"']?([^\"'\s>]+)", re.IGNORECASE)
-_LINK = re.compile(r"<link[^>]+href\s*=\s*[\"']?([^\"'\s>]+)", re.IGNORECASE)
-_GENERATOR = re.compile(r"<meta[^>]+name\s*=\s*[\"']?generator[\"']?[^>]+content\s*=\s*[\"']([^\"']+)|<meta[^>]+content\s*=\s*[\"']([^\"']+)[\"'][^>]+name\s*=\s*[\"']?generator", re.IGNORECASE)
+_SCRIPT = re.compile(r"<script[^<>]{1,500}src\s{0,9}=\s{0,9}[\"']?([^\"'\s>]{1,2000})", re.IGNORECASE)
+_LINK = re.compile(r"<link[^<>]{1,500}href\s{0,9}=\s{0,9}[\"']?([^\"'\s>]{1,2000})", re.IGNORECASE)
+_GENERATOR = re.compile(
+    r"<meta[^<>]{1,200}name\s{0,9}=\s{0,9}[\"']?generator[\"']?[^<>]{1,200}content\s{0,9}=\s{0,9}[\"']([^\"']{1,300})|"
+    r"<meta[^<>]{1,200}content\s{0,9}=\s{0,9}[\"']([^\"']{1,300})[\"'][^<>]{1,200}name\s{0,9}=\s{0,9}[\"']?generator",
+    re.IGNORECASE,
+)
 
 
 def identify(r: Response) -> dict[str, tuple[str, str, str]]:
@@ -208,7 +206,7 @@ def identify(r: Response) -> dict[str, tuple[str, str, str]]:
     return found
 
 
-_ICON = re.compile(r"<link[^>]+rel\s*=\s*[\"'][^\"']*icon[^\"']*[\"'][^>]*>", re.IGNORECASE)
+_ICON = re.compile(r"<link[^<>]{1,500}rel\s{0,9}=\s{0,9}[\"'][^\"'<>]{0,60}icon[^\"'<>]{0,60}[\"'][^<>]{0,500}>", re.IGNORECASE)
 
 
 @module(
@@ -233,7 +231,7 @@ async def tech(ctx: Context) -> None:
         text = r.text if r.is_text else ""
         tag = _ICON.search(text)
         href = _LINK.search(tag.group(0)) if tag else None
-        icon = urljoin(r.final, href.group(1)) if href else f"{site.value}/favicon.ico"
+        icon = join(r.final, href.group(1)) if href else f"{site.value}/favicon.ico"
         if icon.startswith("data:") or not ctx.scope.url(icon):
             icon = f"{site.value}/favicon.ico"
         f = await ctx.http.get(icon, limit=1 << 20)
@@ -250,7 +248,7 @@ async def tech(ctx: Context) -> None:
 
 SESSION = re.compile(r"sess|sesi|sid$|^sid|auth|token|jwt|login|remember|^connect\.|phpsessid|jsessionid|asp\.net", re.IGNORECASE)
 CSRF = re.compile(r"csrf|xsrf", re.IGNORECASE)
-VERSIONED = re.compile(r"[a-z][\w .-]*/\d+\.\d+|^\d+\.\d+(\.\d+)*$|PHP/\d", re.IGNORECASE)
+VERSIONED = re.compile(r"[a-z][\w .-]{0,60}/\d{1,9}\.\d|^\d+\.\d+(\.\d+)*$|PHP/\d", re.IGNORECASE)
 
 
 def check_csp(policy: str) -> str:
@@ -272,8 +270,8 @@ def check_headers(ctx: Context, site: Asset, r: Response) -> None:
         age = re.search(r"max-age\s*=\s*\"?(\d+)", hsts, re.IGNORECASE)
         if not hsts or not age or age.group(1) == "0":
             ctx.find("hsts-missing", site, hsts)
-        elif int(age.group(1)) < 15_552_000:
-            ctx.find("hsts-short", site, hsts, age=int(age.group(1)))
+        elif digits(age.group(1)) < 15_552_000:
+            ctx.find("hsts-short", site, hsts, age=digits(age.group(1)))
     policy = "; ".join(r.all("content-security-policy"))
     if page:
         if not policy:
@@ -283,7 +281,7 @@ def check_headers(ctx: Context, site: Asset, r: Response) -> None:
             ctx.find("csp-weak", site, policy, detail=weak)
         if not r.header("x-frame-options") and "frame-ancestors" not in policy.lower():
             ctx.find("frame-missing", site)
-        if "referrer-policy" not in {k.lower() for k, _ in r.headers} and not re.search(r"<meta[^>]+name=[\"']?referrer", r.text[:20_000], re.IGNORECASE):
+        if "referrer-policy" not in {k.lower() for k, _ in r.headers} and not re.search(r"<meta[^<>]{1,300}name=[\"']?referrer", r.text[:20_000], re.IGNORECASE):
             ctx.find("referrer-missing", site)
     if "nosniff" not in r.header("x-content-type-options").lower() and r.status < 400:
         ctx.find("nosniff-missing", site)

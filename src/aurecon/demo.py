@@ -13,13 +13,16 @@ import json
 import re
 import sqlite3
 import struct
+import sys
 import tarfile
 import threading
 import zipfile
 from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs
+
+from aurecon.core.loose import split
 
 # Joined at run time, so that nobody's secret scanner mistakes this file for a leak.
 FAKE = {
@@ -216,7 +219,7 @@ class Shop(BaseHTTPRequestHandler):
             self.wfile.write(body)
 
     def route(self) -> None:
-        parts = urlsplit(self.path)
+        parts = split(self.path)
         path, query = parts.path, parse_qs(parts.query)
         size = int(self.headers.get("Content-Length") or 0)
         body = self.rfile.read(min(size, 1 << 20)) if size else b""
@@ -253,6 +256,10 @@ class Shop(BaseHTTPRequestHandler):
 class Server(ThreadingHTTPServer):
     daemon_threads = True
     request_queue_size = 256
+
+    def handle_error(self, request: Any, client_address: Any) -> None:
+        if not isinstance(sys.exc_info()[1], OSError):  # a visitor may hang up early
+            super().handle_error(request, client_address)
 
 
 def start(port: int = 0, quiet: bool = True) -> Server:

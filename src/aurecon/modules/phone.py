@@ -15,6 +15,7 @@ import phonenumbers
 from phonenumbers import PhoneNumberType, carrier, geocoder, timezone
 
 from aurecon.core.i18n import T, language, tr
+from aurecon.core.loose import mapping
 from aurecon.core.models import Contact
 from aurecon.core.region import home
 from aurecon.core.registry import module
@@ -110,8 +111,7 @@ async def phone(ctx: Context) -> None:
         ctx.add("external", name, root, kind="lookup", url=url)
     if key := ctx.key("numverify"):
         r = await ctx.http.api("https://api.apilayer.com/number_verification/validate", params={"number": e164}, headers={"apikey": key}, timeout=20)
-        found = r.json() if r.status == 200 else None
-        if isinstance(found, dict):
+        if r.status == 200 and (found := mapping(r.json())):
             ctx.add("phone", ctx.target, source="numverify", live=found.get("valid"), line_type=found.get("line_type"), carrier=found.get("carrier") or None)
         else:
             ctx.log("warn", tr("Numverify did not answer ({status})", status=r.status or r.error))

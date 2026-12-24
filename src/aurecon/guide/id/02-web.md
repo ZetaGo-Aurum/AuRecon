@@ -24,11 +24,15 @@ bisa dijalankan sendiri.
 
 ## Di balik login
 
-Berikan sesi browser Anda. Header ini tidak pernah dikirim ke host lain.
+Berikan sesi browser Anda:
 
 ```
 aurecon https://app.example.com -H 'Cookie: session=...' --exclude /logout
 ```
+
+Cookie, token, dan kunci hanya dikirim ke host yang Anda sebut, dan lewat HTTP biasa hanya
+bila Anda sendiri menulis `http://`. Header lain, misalnya `X-Bug-Bounty` yang diminta
+sebagian program, dikirim ke semua host dalam cakupan.
 
 Tautan yang tampak seperti “keluar” atau “hapus” memang tidak pernah disentuh.
 
@@ -40,6 +44,11 @@ aurecon example.com --include example.net --exclude toko.example.com --exclude '
 
 Semua yang berada di luar domain target hanya dicatat, tidak dikunjungi, kecuali Anda
 memasukkannya.
+
+`--exclude` menerima host beserta semua di bawahnya, path, dan jaringan seperti
+`10.0.0.0/28`. Nama yang mengarah ke jaringan privat juga hanya dicatat: dari tempat Anda,
+itu bisa berarti router Anda sendiri. Bila Anda memindai dari dalam, tambahkan dengan
+`--include`.
 
 ## Lebih pelan atau lebih cepat
 

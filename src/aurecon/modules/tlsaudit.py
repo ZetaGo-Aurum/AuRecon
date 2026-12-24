@@ -6,11 +6,11 @@ from __future__ import annotations
 import asyncio
 import ssl
 from datetime import datetime, timezone
-from urllib.parse import urlsplit
 
 from aurecon.core import der, net
 from aurecon.core.aio import Crew
 from aurecon.core.i18n import T, tr
+from aurecon.core.loose import split
 from aurecon.core.models import Asset, Contact, Severity
 from aurecon.core.registry import module
 from aurecon.core.scan import Context
@@ -96,7 +96,7 @@ async def tls(ctx: Context) -> None:
 
     async with Crew() as crew:
         async for site in ctx.each("site", "probe", "webports"):
-            parts = urlsplit(site.value)
+            parts = split(site.value)
             host = parts.hostname or ""
             if parts.scheme == "https" and len(seen) < most and (host, parts.port or 443) not in seen:
                 seen.add((host, parts.port or 443))

@@ -38,7 +38,7 @@ usage: aurecon-engine <command> [--key=value ...] < targets
   scan     TCP ports      --ports= [--banner] [--syn] [--concurrency=] [--timeout=ms] [--retries=] [--rate=]
   udp      UDP services   [--ports=] [--timeout=ms]
   dns      bulk DNS       [--domain=] [--types=A,AAAA] [--resolvers=] [--trusted=] [--wildcard] [--ptr] [--qps=]
-  http     bulk HTTP      [--concurrency=] [--rps=] [--follow=] [--scope=] [--body=bytes] [--proxy-https=]
+  http     bulk HTTP      [--concurrency=] [--rps=] [--body=bytes] [--max-body=bytes] [--retries=]
   extract  regex rules    --rules=file.json   (file names on stdin)
   ping     ICMP sweep     [--timeout=ms] [--rounds=]
   trace    route to IPv4  --ip= [--max=30]

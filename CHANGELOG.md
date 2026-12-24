@@ -13,6 +13,8 @@ First release.
   Spanish.
 - 139 laws and treaties on computer crime, personal data and security research, from 102
   countries and 10 international organisations: `aurecon laws` and docs/LAWS.md.
+- Stays where it may: hosts, paths and networks can be excluded, a session goes to one host
+  only, and HTTP and SOCKS5 proxies are never bypassed.
 - Reports as HTML, Markdown, JSON, JSON lines, CSV, SARIF and text; history and
   comparison of scans.
 - Native engine in Rust and C, with a Python stand-in where it does not run.

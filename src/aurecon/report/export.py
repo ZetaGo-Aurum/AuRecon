@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import csv
 import io
-import json
 import re
 import time
 from collections.abc import Callable
@@ -21,7 +20,7 @@ from aurecon.core.findings import CATALOGUE, describe
 from aurecon.core.i18n import T, tr
 from aurecon.core.models import KINDS, Finding, ScanResult, Severity
 from aurecon.core.score import score
-from aurecon.core.text import human_time, json_line
+from aurecon.core.text import human_time, to_json
 from aurecon.report.tree import build, lines
 from aurecon.report.words import CONFIDENCE_NAMES, SEVERITY_NAMES, kind_name, plural, summary
 
@@ -44,7 +43,7 @@ def with_texts(r: ScanResult) -> dict[str, Any]:
 
 
 def as_json(r: ScanResult) -> str:
-    return json.dumps(with_texts(r), ensure_ascii=False, indent=2, default=str) + "\n"
+    return to_json(with_texts(r), indent=2) + "\n"
 
 
 def as_jsonl(r: ScanResult) -> str:
@@ -52,7 +51,7 @@ def as_jsonl(r: ScanResult) -> str:
     rows = [{"type": "scan", **{k: v for k, v in raw.items() if k not in ("assets", "findings", "links", "modules", "log")}}]
     rows += [{"type": "asset", **a} for a in raw["assets"]]
     rows += [{"type": "finding", **f} for f in raw["findings"]]
-    return "".join(json_line(row) + "\n" for row in rows)
+    return "".join(to_json(row) + "\n" for row in rows)
 
 
 def _cell(value: object) -> str:
@@ -165,7 +164,7 @@ def as_sarif(r: ScanResult) -> str:
             }
         )
     run = {"tool": {"driver": {"name": "AuRecon", "version": __version__, "informationUri": REPO, "rules": list(rules.values())}}, "results": results}
-    return json.dumps({"$schema": "https://json.schemastore.org/sarif-2.1.0.json", "version": "2.1.0", "runs": [run]}, ensure_ascii=False, indent=2) + "\n"
+    return to_json({"$schema": "https://json.schemastore.org/sarif-2.1.0.json", "version": "2.1.0", "runs": [run]}, indent=2) + "\n"
 
 
 def as_html(r: ScanResult) -> str:

@@ -9,6 +9,8 @@ aurecon config unset proxy
 aurecon config path                     # ファイルの場所
 ```
 
+プロキシは HTTP でも SOCKS5 でも使えます。たとえば Tor（`socks5://127.0.0.1:9050`）や `ssh -D` です。プロキシを通るのはWebリクエストと TLS で、DNS とポートスキャンは直接送信されるため、プロキシだけでは身元は隠れません。
+
 どの設定も環境変数で渡せます。コンテナーで便利です：`AURECON_SCAN_PROFILE=quick aurecon example.com`。
 
 一度だけ別の言語で動かすには：`aurecon --lang fr example.com`。アラビア語とヒンディー語は、文字をつなげられない端末が多いため、Web画面で見るのが最もきれいです。

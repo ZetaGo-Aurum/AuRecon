@@ -9,6 +9,10 @@ aurecon config unset proxy
 aurecon config path                     # где лежит файл
 ```
 
+Прокси может быть HTTP или SOCKS5, как у Tor (`socks5://127.0.0.1:9050`) или `ssh -D`.
+Через него идут веб-запросы и TLS; DNS и сканирование портов идут напрямую, поэтому один
+лишь прокси вас не скроет.
+
 Любую настройку можно взять и из окружения, что удобно в контейнерах:
 `AURECON_SCAN_PROFILE=quick aurecon example.com`.
 

@@ -6,7 +6,6 @@ rust-version = "1.85"
 description = "Native engine of AuRecon: fast port, DNS and HTTP reconnaissance plus a small C layer for OS networking"
 license = "GPL-3.0-or-later OR LicenseRef-AuRecon-Gold-1.0"
 repository = "https://github.com/ZetaGo-Aurum/AuRecon"
-homepage = "https://github.com/ZetaGo-Aurum/AuRecon"
 authors = ["Aleocrophic (ZetaGo-Aurum)"]
 build = "build.rs"
 publish = false

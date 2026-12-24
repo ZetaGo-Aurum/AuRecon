@@ -24,11 +24,15 @@ ejecutar una sola parte.
 
 ## Detrás de un inicio de sesión
 
-Dé a AuRecon la sesión de su navegador. Nunca envía la cabecera a otro host.
+Dé a AuRecon la sesión de su navegador:
 
 ```
 aurecon https://app.example.com -H 'Cookie: session=...' --exclude /logout
 ```
+
+Las cookies, los tokens y las claves van solo al host que usted nombra, y por HTTP sin
+cifrar solo si usted mismo escribe `http://`. Otras cabeceras, como el `X-Bug-Bounty` que
+piden algunos programas, van a todos los hosts del alcance.
 
 Los enlaces que parecen «cerrar sesión» o «eliminar» no se tocan en ningún caso.
 
@@ -40,6 +44,10 @@ aurecon example.com --include example.net --exclude shop.example.com --exclude '
 
 Lo que está fuera del dominio del objetivo se anota, pero nunca se visita, salvo que usted
 lo incluya.
+
+`--exclude` acepta hosts con todo lo que tienen debajo, rutas y redes como `10.0.0.0/28`.
+Los nombres que llevan a una red privada también se anotan sin visitarlos: desde donde
+usted está pueden ser su propio router. Si escanea desde dentro, añádalos con `--include`.
 
 ## Más despacio o más deprisa
 

@@ -14,16 +14,17 @@ texts lie next to the libraries in their `*.dist-info` folders.
 
 | Library | Licence | | Library | Licence |
 |---|---|---|---|---|
-| anyio | MIT | | mdurl | MIT |
-| certifi | MPL-2.0 | | phonenumbers | Apache-2.0 |
-| click | BSD-3-Clause | | platformdirs | MIT |
-| dnspython | ISC | | Pygments | BSD-2-Clause |
-| exceptiongroup | MIT | | Rich | MIT |
+| anyio | MIT | | phonenumbers | Apache-2.0 |
+| certifi | MPL-2.0 | | platformdirs | MIT |
+| click | BSD-3-Clause | | Pygments | BSD-2-Clause |
+| dnspython | ISC | | Rich | MIT |
+| exceptiongroup | MIT | | socksio | MIT |
 | h11 | MIT | | Starlette | BSD-3-Clause |
 | httpcore, httpx | BSD-3-Clause | | Textual | MIT |
 | idna | BSD-3-Clause | | tomli | MIT |
 | linkify-it-py | MIT | | typing_extensions | PSF-2.0 |
 | markdown-it-py, mdit-py-plugins | MIT | | Uvicorn | BSD-3-Clause |
+| mdurl | MIT | | | |
 
 The native engine contains Rust libraries, among them Tokio, rustls, ring, regex and
 serde, and musl libc in the builds for Linux. All of them, with the full texts of their

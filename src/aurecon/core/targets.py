@@ -94,7 +94,7 @@ def normalise_host(host: str) -> str:
     labels = ascii_host.split(".")
     if not ascii_host or len(ascii_host) > 253 or not all(_LABEL.match(x) for x in labels):
         raise TargetError(tr("'{host}' is not a valid host name", host=host))
-    if labels[-1].isdigit():
+    if labels[-1].isdecimal():
         raise TargetError(tr("'{host}' is not a valid IP address", host=host))
     return ascii_host
 
@@ -114,7 +114,10 @@ def web_target(raw: str) -> Target:
     """A domain, host:port or URL."""
     text = raw.strip()
     explicit = "://" in text
-    parts = urlsplit(text if explicit else f"//{text}")
+    try:
+        parts = urlsplit(text if explicit else f"//{text}")
+    except ValueError:
+        raise TargetError(tr("no host name in '{raw}'", raw=raw)) from None
     if explicit and parts.scheme.lower() not in ("http", "https"):
         raise TargetError(tr("unsupported scheme '{scheme}'", scheme=parts.scheme))
     try:

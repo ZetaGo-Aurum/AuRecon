@@ -12,9 +12,10 @@ from __future__ import annotations
 from collections import defaultdict
 from dataclasses import dataclass, field
 from typing import Any
-from urllib.parse import parse_qsl, unquote, urlsplit
+from urllib.parse import parse_qsl, unquote
 
 from aurecon.core.i18n import T, tr
+from aurecon.core.loose import digits, split
 from aurecon.core.models import KINDS, Asset, ScanResult, Severity
 from aurecon.core.text import clean
 from aurecon.report.words import kind_name, short, summary
@@ -70,7 +71,7 @@ class _Builder:
         self.sites = {a.value: a for a in r.of("site")}
         self.by_host: dict[str, str] = {}
         for site in self.sites:  # https wins over http, the plain port over a special one
-            host = urlsplit(site).hostname or ""
+            host = split(site).hostname or ""
             if host not in self.by_host or site.startswith("https"):
                 self.by_host[host] = site
         self.sort_in()
@@ -83,7 +84,7 @@ class _Builder:
                 if a.data.get("dead"):
                     continue
                 url = a.value.split(" ", 1)[-1]
-                parts = urlsplit(url)
+                parts = split(url)
                 origin = f"{parts.scheme}://{parts.netloc}"
                 if origin not in self.sites:
                     origin = self.by_host.get(parts.hostname or "", origin)
@@ -105,7 +106,7 @@ class _Builder:
         if a.kind == "site":
             node.children += self.folders(a.value)
         elif a.kind in ("domain", "subdomain", "ip"):
-            for origin in [o for o in self.places if o not in self.sites and urlsplit(o).hostname == a.value]:
+            for origin in [o for o in self.places if o not in self.sites and split(o).hostname == a.value]:
                 groups["site"].append(Node(origin, "site", tr("not visited"), "", None, self.folders(origin)))
         elif a.kind == "document":
             for origin in list(self.places) if a is self.root else ():
@@ -126,10 +127,9 @@ class _Builder:
     @staticmethod
     def rank(n: Node) -> tuple[Any, ...]:
         if n.kind == "port":
-            return (0, int(n.label.split("/")[0]) if n.label.split("/")[0].isdigit() else 0)
+            return (0, digits(n.label.partition("/")[0]))
         if n.kind == "ip":
-            packed = tuple(int(x) for x in n.label.split(".")) if n.label.count(".") == 3 and n.label.replace(".", "").isdigit() else (999,)
-            return (0, *packed)
+            return (0, *map(digits, n.label.split("."))) if n.label.count(".") == 3 else (0, 999)
         if n.kind == "wifi":
             return (0, n.label.lower())
         # Hosts that run something come before names that only resolve.
@@ -141,7 +141,7 @@ class _Builder:
         top: dict[str, Any] = {}
         for a in self.places.get(origin, ()):
             url = a.value.split(" ", 1)[-1]
-            parts = urlsplit(url)
+            parts = split(url)
             path = unquote(parts.path or "/")
             steps = [s for s in path.split("/", 25) if s]  # deeper than this it is a crawler trap
             if path.endswith("/") and steps:

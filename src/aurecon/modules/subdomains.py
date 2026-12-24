@@ -8,10 +8,11 @@ import ipaddress
 import itertools
 import re
 from collections.abc import Awaitable, Callable, Iterable
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote
 
 from aurecon.core.aio import TIMEOUTS, Crew
 from aurecon.core.i18n import T, tr
+from aurecon.core.loose import split
 from aurecon.core.models import Asset, Contact, Severity
 from aurecon.core.paths import cache_dir, package_data
 from aurecon.core.registry import module
@@ -163,7 +164,7 @@ async def github(ctx: Context, domain: str) -> Iterable[str]:
     data = await _json(ctx, f"https://api.github.com/search/code?q=%22{domain}%22&per_page=100", headers=headers)
     rows = data.get("items", ()) if isinstance(data, dict) else ()
     text = "\n".join(str(match.get("fragment", "")) for row in rows for match in row.get("text_matches", ()))
-    return set(re.findall(rf"[\w.-]+\.{re.escape(domain)}", text, re.IGNORECASE))
+    return set(re.findall(rf"(?<![\w.-])[\w.-]{{1,250}}\.{re.escape(domain)}", text, re.IGNORECASE))
 
 
 # ---- modules ---------------------------------------------------------------------
@@ -358,6 +359,8 @@ async def resolve(ctx: Context) -> None:
             left -= 1
             if left >= 0:
                 crew.start(gated(asset))
+    if ctx.scope.strangers:
+        ctx.log("info", tr("{count} names lead into a private network and are left alone; add them to the scope if you scan from inside", count=len(ctx.scope.strangers)))
     total = len(ctx.result.of("subdomain"))
     ctx.progress(total, total, tr("{alive} of {total} alive", alive=alive, total=total))
 
@@ -382,9 +385,12 @@ async def locate(ctx: Context, asset: Asset) -> bool:
         return False
     ctx.add("subdomain", name, ips=ips)
     ctx.publish("live", asset)
+    private = [ip for ip in ips if not ipaddress.ip_address(ip).is_global]
+    if private and not ctx.scope.inside:
+        ctx.find("dns-private-ip", asset, f"{name} -> {private[0]}", ip=private[0])
+        if private == ips and name not in ctx.scope.roots:
+            ctx.scope.strangers.add(name)
     for ip in ips:
-        if ipaddress.ip_address(ip).is_private:
-            ctx.find("dns-private-ip", asset, f"{name} -> {ip}", ip=ip)
         ctx.link(asset, "resolves", ctx.add("ip", ip, ctx.root, name=name))
     return True
 
@@ -422,7 +428,7 @@ async def _dangling(ctx: Context, asset: str, cname: str) -> None:
     needs=("subs", "resolve", "probe"),
 )
 async def takeover(ctx: Context) -> None:
-    pages = {urlsplit(s.value).hostname: s for s in ctx.result.of("site")}
+    pages = {split(s.value).hostname: s for s in ctx.result.of("site")}
     for asset in ctx.result.of("subdomain"):
         service, text = service_of(str(asset.data.get("cname", "")))
         if not text or asset.value not in pages:
