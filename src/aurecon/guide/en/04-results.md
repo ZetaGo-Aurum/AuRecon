@@ -16,6 +16,8 @@ aurecon report 3f9a -o report.html --open
 | `.sarif` | GitHub code scanning and other tools for developers |
 | `.json`, `.jsonl` | Programs |
 
+Several targets make several files: `report-example.com.html` and so on.
+
 ## Looking back
 
 ```
@@ -53,6 +55,6 @@ aurecon https://staging.example.com -y -q --fail-on high -o result.sarif
 |---|---|
 | 0 | done |
 | 1 | failed |
-| 2 | wrong use of the command |
+| 2 | wrong use of the command, or something in a list that is no target; the rest is scanned all the same |
 | 3 | a finding as severe as `--fail-on`, or worse |
 | 130 | stopped with Ctrl+C; what was found until then is kept |

@@ -21,6 +21,7 @@
 "API keys": "API कुंजियाँ",
 "API keys (optional, for more sources)": "API कुंजियाँ (वैकल्पिक, ज़्यादा स्रोतों के लिए)",
 "APIs": "API",
+"AURECON_TOKEN needs at least 16 characters": "AURECON_TOKEN में कम से कम 16 अक्षर चाहिए",
 "Accept only addresses from a fixed list.": "केवल तय सूची के पते स्वीकार करें।",
 "Accounts": "खाते",
 "Add HttpOnly to session cookies.": "सेशन कुकी में HttpOnly जोड़ें।",

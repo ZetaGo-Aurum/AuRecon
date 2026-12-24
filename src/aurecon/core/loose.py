@@ -26,8 +26,9 @@ def split(url: str) -> SplitResult:
 
 
 def join(base: str, ref: str) -> str:
+    """The same address whatever the Python: 3.14 keeps a lone ? or # at the end, older ones do not."""
     try:
-        return urljoin(base, ref)
+        return urlsplit(urljoin(base, ref)).geturl()
     except ValueError:
         return ""
 

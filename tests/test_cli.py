@@ -10,8 +10,6 @@ import signal
 import subprocess
 import sys
 import threading
-import time
-from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -70,6 +68,15 @@ def test_json_stream(scanned: Shell, shop: str) -> None:
     assert all(e["title"] for e in events if e["type"] == "finding")
 
 
+def test_one_target_of_a_list_does_not_stop_the_others(sh: Shell, shop: str, slow: str) -> None:
+    out = sh(slow, f"{shop}/", "-p", "quick", "--only", "crawl", "--max-time", "2")
+    assert "Toko Emas" in out and [r["status"] for r in json.loads(sh("scans", "--json"))[:2]] == ["done", "cancelled"], "a time limit ends its own scan only"
+    out = sh("tls", "-", "--skip", "ports", "-o", "r.json", "-q", stdin=f"n/a\nbudi@toko-emas.example\n{shop}/\n{shop}/api\n", code=2)
+    assert "'n/a'" in sh.err and "budi@toko-emas.example: 'tls'" in sh.err
+    port = shop.rsplit(":", 1)[1]
+    assert sorted(p.name for p in sh.home.glob("r-*.json")) == [f"r-http-127.0.0.1-{port}-api.json", f"r-http-127.0.0.1-{port}.json"]
+
+
 def test_fail_on_is_for_pipelines(scanned: Shell, shop: str) -> None:
     scanned("headers", f"{shop}/", "-q", "--no-save", "--fail-on", "low", code=3)
     scanned("headers", f"{shop}/", "-q", "--no-save", "--fail-on", "critical")
@@ -102,6 +109,11 @@ def test_settings(sh: Shell) -> None:
         sh("config", *args, code=2)
 
 
+def test_a_short_token_opens_no_door(sh: Shell) -> None:
+    done = subprocess.run([sys.executable, "-m", "aurecon", "serve", "--port", "0", "--no-open"], capture_output=True, text=True, timeout=30, env={**sh.env, "AURECON_TOKEN": "short"}, cwd=sh.home)
+    assert done.returncode == 1 and "16" in done.stderr and "Traceback" not in done.stderr
+
+
 def test_small_commands(sh: Shell) -> None:
     assert "site:example.org" in sh("dork", "https://www.example.org/x").replace("%3A", ":")
     assert "crawl" in sh("modules", "-k", "web") and "wifi" not in sh("modules", "-k", "web")
@@ -131,32 +143,6 @@ def test_word_lists_from_a_server(sh: Shell, tmp_path: Path) -> None:
     assert "3000" in sh("data")
     sh("data", "fetch", "names", "--url", f"{address}/none.txt", code=1)
     assert "3000" in sh("data"), "a failed download keeps the old list"
-    server.shutdown()
-
-
-@pytest.fixture
-def slow() -> Iterator[str]:
-    """A site that takes its time, so there is something to interrupt."""
-
-    class Slow(http.server.BaseHTTPRequestHandler):
-        def do_GET(self) -> None:
-            time.sleep(0.6)
-            now = int(time.time() * 1000)
-            body = b"".join(b"<a href=/a%d>x</a>" % (now + i) for i in range(9))
-            self.send_response(200)
-            self.send_header("content-type", "text/html")
-            self.send_header("content-length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
-
-        def log_message(self, *_: object) -> None:
-            pass
-
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Slow)
-    server.daemon_threads = True
-    server.handle_error = lambda *_: None  # type: ignore[method-assign]
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    yield f"http://127.0.0.1:{server.server_port}/"
     server.shutdown()
 
 

@@ -4,8 +4,9 @@
 from __future__ import annotations
 
 import os
+import re
 import sys
-from collections.abc import Callable, Iterable
+from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, NoReturn
 
@@ -47,6 +48,15 @@ set_language(_language())
 DEPTH = tr("Depth: passive, quick, standard or deep (or 10k, 14k, 18k, 24k)")
 FAILED = 1
 FOUND = 3
+STOPPED = 130
+
+
+class Unfit(Exception):
+    """This target cannot be scanned as asked; the next one in a list may."""
+
+    def __init__(self, reason: object, code: int = 2) -> None:
+        super().__init__(str(reason))
+        self.code = code
 
 
 def fail(message: object, code: int = FAILED) -> NoReturn:
@@ -181,8 +191,8 @@ def _permission(plan: Plan, yes: bool, cfg: Config, screen: Console) -> None:
     screen.print(note, style="sev.medium", markup=False)
 
 
-async def _drive(scan: Scan) -> ScanResult:
-    """Runs a scan; the first Ctrl+C ends it in order, the second at once."""
+async def _drive(scan: Scan) -> tuple[ScanResult, bool]:
+    """Runs a scan; the first Ctrl+C ends it in order, the second at once. Also says whether it was pressed."""
     import asyncio
     import signal
 
@@ -193,24 +203,24 @@ async def _drive(scan: Scan) -> ScanResult:
         nonlocal pressed
         pressed += 1
         if pressed > 1:
-            os._exit(130)
+            os._exit(STOPPED)
         loop.call_soon_threadsafe(scan.cancel)
 
     before = signal.signal(signal.SIGINT, stop)
     try:
-        return await scan.run()
+        return await scan.run(), pressed > 0
     finally:
         signal.signal(signal.SIGINT, before)
 
 
-def run(text: str, *, kind: str = "", focus: tuple[str, ...] = (), leave: tuple[str, ...] = (), **o: Any) -> ScanResult:
-    """One target from start to finish."""
+def run(text: str, *, kind: str = "", focus: tuple[str, ...] = (), leave: tuple[str, ...] = (), many: bool = False, **o: Any) -> int:
+    """One target from start to finish. Returns the exit code."""
     import asyncio
 
     from aurecon.core import profiles
     from aurecon.core.config import ConfigError
     from aurecon.core.models import Severity
-    from aurecon.core.plan import Plan, read_options
+    from aurecon.core.plan import Plan, known, read_options
     from aurecon.core.store import Store
     from aurecon.core.targets import TargetError
     from aurecon.report import export
@@ -231,14 +241,20 @@ def run(text: str, *, kind: str = "", focus: tuple[str, ...] = (), leave: tuple[
             fail(tr("'{name}': unknown report type; use {formats}", name=name, formats=', '.join(export.FORMATS)), 2)
     if (wanted := o.get("wanted")) and wanted not in (*export.KINDS, "live"):
         fail(tr("no kind '{wanted}'; choose from: live, {kinds}", wanted=wanted, kinds=', '.join(export.KINDS)), 2)
+    only, also, skip = (_split(o.get(name)) for name in ("only", "also", "skip"))
     try:
-        plan = Plan.make(text, profile, kind=kind, only=[*focus, *_split(o.get("only"))], also=_split(o.get("also")), skip=[*leave, *_split(o.get("skip"))], options=read_options(o))
+        known([*only, *also, *skip])
+        options = read_options(o)
     except TargetError as e:
         fail(e, 2)
+    try:
+        plan = Plan.make(text, profile, kind=kind, only=[*focus, *only], also=also, skip=[*leave, *skip], options=options)
+    except TargetError as e:
+        raise Unfit(e) from None
     _accept(cfg, bool(o.get("yes")), notes)
     _permission(plan, bool(o.get("yes")), cfg, notes)
     if not plan.modules():
-        fail(tr("Nothing is left to run at this depth without permission."))
+        raise Unfit(tr("Nothing is left to run at this depth without permission."), FAILED)
 
     screen = console(theme=theme)
     scan = plan.scan(cfg)
@@ -254,7 +270,7 @@ def run(text: str, *, kind: str = "", focus: tuple[str, ...] = (), leave: tuple[
         view = live.Lines(screen, plan)
     scan.listeners.append(view)
     with view:
-        result = asyncio.run(_drive(scan))
+        result, stopped = asyncio.run(_drive(scan))
 
     if not o.get("no_save"):
         try:
@@ -270,10 +286,14 @@ def run(text: str, *, kind: str = "", focus: tuple[str, ...] = (), leave: tuple[
             screen.print()
             screen.print(tr("Saved as {ref}. Full tree: aurecon show --all   Report: aurecon report -o report.html", ref=result.id), style="dim", markup=False)
     for name in o.get("output") or ():
-        path = export.write(result, Path(name).expanduser())
-        notes.print(f"{glyphs().done} {path}", markup=False, style="good")
-    result.options["_exit"] = FOUND if o.get("fail_on") and any(f.severity >= Severity.of(o["fail_on"]) for f in result.findings.values()) else 0
-    return result
+        path = Path(name).expanduser()
+        if many:  # scan.html -> scan-example.com.html, so that every target keeps its report
+            own = re.sub(r"[^A-Za-z0-9.-]+", "-", text).strip(".-")[:80]
+            path = path.with_name(f"{path.stem}-{own}{path.suffix}")
+        notes.print(f"{glyphs().done} {export.write(result, path)}", markup=False, style="good")
+    if stopped:
+        return STOPPED
+    return FOUND if o.get("fail_on") and any(f.severity >= Severity.of(o["fail_on"]) for f in result.findings.values()) else 0
 
 
 def _wanted(targets: tuple[str, ...]) -> list[str]:
@@ -286,18 +306,26 @@ def _wanted(targets: tuple[str, ...]) -> list[str]:
     return list(dict.fromkeys(out))
 
 
-def _end(results: Iterable[ScanResult]) -> None:
-    """Runs scans one after the other and leaves with the code that says how it went."""
-    code = 0
-    for result in results:
-        code = max(code, result.options.pop("_exit"))
-        if result.status == "cancelled":
-            raise SystemExit(130)
+def _each(targets: tuple[str, ...], work: Callable[[str, bool], int]) -> None:
+    """Scans one target after the other and leaves with the code that says how it went."""
+    wanted = _wanted(targets)
+    many, code = len(wanted) > 1, 0
+    for text in wanted:
+        try:
+            code = max(code, work(text, many))
+        except Unfit as e:
+            if not many:
+                fail(e, e.code)
+            # One line that is no target says nothing about the others.
+            click.echo(click.style(f"{glyphs().failed} {'' if text in str(e) else text + ': '}{e}", fg="red"), err=True)
+            code = max(code, e.code)
+        if code == STOPPED:
+            break
     raise SystemExit(code)
 
 
 def run_all(targets: tuple[str, ...], **o: Any) -> None:
-    _end(run(text, **o) for text in _wanted(targets))
+    _each(targets, lambda text, many: run(text, many=many, **o))
 
 
 @cli.command(cls=Command, short_help=tr("Scan any target (the default)"))
@@ -337,18 +365,18 @@ def _part(name: str, about: T, modules: dict[str, tuple[str, ...]], leave: tuple
     def command(targets: tuple[str, ...], **o: Any) -> None:
         from aurecon.core.targets import TargetError, detect
 
-        def one(text: str) -> ScanResult:
+        def one(text: str, many: bool) -> int:
             try:
                 kind = detect(text).kind
             except TargetError as e:
-                fail(e, 2)
+                raise Unfit(e) from None
             if kind not in modules:
                 from aurecon.core.plan import KINDS
 
-                fail(tr("'{name}' does not work on a {kind}", name=name, kind=KINDS[kind]), 2)
-            return run(text, focus=modules[kind], leave=() if o.get("ports") else leave, **o)
+                raise Unfit(tr("'{name}' does not work on a {kind}", name=name, kind=KINDS[kind]))
+            return run(text, focus=modules[kind], leave=() if o.get("ports") else leave, many=many, **o)
 
-        _end(one(text) for text in _wanted(targets))
+        _each(targets, one)
 
 
 for _name, (_about, _modules, _leave) in PARTS.items():
@@ -385,13 +413,13 @@ for _name, _about in KIND_COMMANDS.items():
 @click.option("--mode", type=click.Choice(["listen", "cached", "probe"]), help=tr("listen: wait for beacons; cached: what the system already knows; probe: also ask"))
 @scan_options
 def wifi(**o: Any) -> None:
-    _end([run("wifi", kind="wifi", **o)])
+    run_all(("wifi",), kind="wifi", **o)
 
 
 @cli.command(cls=Command, short_help=tr("Devices in your own network"), help=tr("Finds the devices in the network this machine is connected to, with maker, name and open ports."))
 @scan_options
 def lan(**o: Any) -> None:
-    _end([run("lan", kind="lan", **o)])
+    run_all(("lan",), kind="lan", **o)
 
 
 @cli.command(cls=Command, short_help=tr("Search-engine links to open by hand"), help=tr("Writes search links about a domain. Search engines forbid automated queries, so AuRecon never sends them."))
@@ -436,12 +464,16 @@ def tui(target: str | None = None, profile: str | None = None) -> None:
 @click.option("--name", "names", multiple=True, metavar="NAME", help=tr("Host name it may be reached under, e.g. behind a proxy (repeatable)"))
 @click.option("--open/--no-open", "browse", default=True, help=tr("Open the browser"))
 def serve(host: str, port: int | None, names: tuple[str, ...], browse: bool) -> None:
+    from aurecon.core.config import ConfigError
+
     try:
         from aurecon.web.server import serve as start
     except ImportError as e:
         fail(tr("The web interface needs {name}: pip install starlette uvicorn", name=e.name))
     try:
         start(host, port, browse, names)
+    except ConfigError as e:
+        fail(e)
     except OSError as e:
         fail(tr("cannot listen on {host}: {why}", host=host, why=e.strerror or e))
 
@@ -864,7 +896,7 @@ def main() -> None:
         fail(e.format_message(), e.exit_code)
     except (click.Abort, KeyboardInterrupt):
         click.echo(err=True)
-        raise SystemExit(130) from None
+        raise SystemExit(STOPPED) from None
     except BrokenPipeError:  # aurecon ... | head
         os.dup2(os.open(os.devnull, os.O_WRONLY), 1)
         raise SystemExit(0) from None

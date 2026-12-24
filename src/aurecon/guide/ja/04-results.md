@@ -16,6 +16,8 @@ aurecon report 3f9a -o report.html --open
 | `.sarif` | GitHub のコードスキャンなど、開発者向けの道具 |
 | `.json`, `.jsonl` | プログラム |
 
+対象が複数あれば、ファイルも対象ごとに分かれます：`report-example.com.html` など。
+
 ## 振り返る
 
 ```
@@ -52,6 +54,6 @@ aurecon https://staging.example.com -y -q --fail-on high -o result.sarif
 |---|---|
 | 0 | 完了 |
 | 1 | 失敗 |
-| 2 | コマンドの使い方の誤り |
+| 2 | コマンドの使い方の誤り、または一覧に対象でないものがある。残りはそのままスキャンします |
 | 3 | `--fail-on` と同じか、それより深刻な検出事項 |
 | 130 | Ctrl+C で停止。それまでに見つかったものは残ります |

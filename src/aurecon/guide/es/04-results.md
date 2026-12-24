@@ -16,6 +16,8 @@ aurecon report 3f9a -o report.html --open
 | `.sarif` | El análisis de código de GitHub y otras herramientas para desarrolladores |
 | `.json`, `.jsonl` | Programas |
 
+Varios objetivos dan varios archivos: `report-example.com.html` y así sucesivamente.
+
 ## Mirar atrás
 
 ```
@@ -54,6 +56,6 @@ códigos de salida son:
 |---|---|
 | 0 | terminado |
 | 1 | falló |
-| 2 | comando mal usado |
+| 2 | comando mal usado, o algo en la lista que no es un objetivo; el resto se escanea igualmente |
 | 3 | un hallazgo tan grave como `--fail-on`, o peor |
 | 130 | detenido con Ctrl+C; lo encontrado hasta entonces se conserva |

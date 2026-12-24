@@ -321,6 +321,8 @@ def read_whois(text: str) -> dict[str, Any]:
 
 
 async def whois(server: str, question: str) -> str:
+    if is_private_target(server):  # a registry that sends us to the reader's own network
+        return ""
     try:
         reader, writer = await asyncio.wait_for(asyncio.open_connection(server, 43), 8)
         writer.write(f"{question}\r\n".encode("ascii", "ignore"))

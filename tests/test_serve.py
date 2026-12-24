@@ -6,7 +6,7 @@ from __future__ import annotations
 import json
 import re
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -20,7 +20,7 @@ from aurecon.core import paths
 from aurecon.core.config import Config
 from aurecon.core.models import Contact
 from aurecon.guide import HERE
-from aurecon.web.server import Desk, listen, make_app
+from aurecon.web.server import MOST_RUNNING, Desk, listen, make_app
 
 TOKEN = "a-token-for-the-test"
 WRITE = {"X-AuRecon": "1"}
@@ -169,6 +169,38 @@ def test_a_whole_scan(owner: TestClient) -> None:
     assert since["id"] == ref and not since["added"] and not since["removed"] and not since["new_findings"]
     assert {r["id"] for r in owner.get("/api/state").json()["recent"]} >= {ref, again}
     assert owner.delete(f"/api/scans/{ref}", headers=WRITE).status_code == 200 and owner.get(f"/api/scans/{ref}").status_code == 404
+
+
+@pytest.mark.usefixtures("agreed")
+def test_stopping_skipping_and_enough_is_enough(owner: TestClient, slow: str) -> None:
+    def start() -> Any:
+        return owner.post("/api/scans", json={"target": slow, "profile": "quick"}, headers=WRITE)
+
+    ids = [start().json()["id"] for _ in range(MOST_RUNNING)]
+    assert start().status_code == 429
+    assert {r["id"] for r in owner.get("/api/state").json()["running"]} == set(ids)
+    for ref in ids[1:]:
+        assert owner.post(f"/api/scans/{ref}/stop").status_code == 403, "only from the page itself"
+        assert owner.post(f"/api/scans/{ref}/stop", headers=WRITE).status_code == 200
+    assert {finish(owner, ref)["status"] for ref in ids[1:]} == {"cancelled"}
+
+    def until(ready: Callable[[dict[str, Any]], bool]) -> None:
+        for _ in range(100):
+            if ready(owner.get(f"/api/scans/{ids[0]}").json()):
+                return
+            time.sleep(0.1)
+        raise AssertionError("nothing happens")
+
+    def crawler(scan: dict[str, Any]) -> str:
+        return next(str(m["status"]) for m in scan["modules"] if m["name"] == "crawl")
+
+    until(lambda scan: any(k["kind"] == "site" for k in scan["counts"]) and crawler(scan) == "running")
+    assert owner.post(f"/api/scans/{ids[0]}/skip/crawl", headers=WRITE).status_code == 200
+    until(lambda scan: crawler(scan) == "skipped")
+    assert owner.post(f"/api/scans/{ids[0]}/stop", headers=WRITE).status_code == 200
+    assert any(k["kind"] == "site" for k in finish(owner, ids[0])["counts"]), "what was found by then stays"
+    assert owner.post("/api/scans/000000000000/stop", headers=WRITE).status_code == 200, "nothing to stop is no mistake"
+    assert start().status_code == 201
 
 
 @pytest.mark.usefixtures("agreed")

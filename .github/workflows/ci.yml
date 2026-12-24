@@ -164,6 +164,9 @@ jobs:
           tests/install/serve.sh public dist 8099 "$RUNNER_TEMP" &
           sleep 3
           sh tests/install/inside.sh "$AURECON_SITE" "$AURECON_REPO" 8765 package
+      # Machines with macOS are scarce, so this one also builds from source.
+      - run: sh install.sh --source --user
+      - run: PATH="$HOME/.local/bin:$PATH" sh tests/install/check.sh
 
   windows:
     name: Install on Windows (${{ matrix.shell }})
@@ -199,12 +202,8 @@ jobs:
           if (Test-Path "$env:LOCALAPPDATA\Programs\AuRecon") { throw 'still there' }
 
   source:
-    name: Build from source on ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
+    name: Build from source
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
@@ -222,7 +221,8 @@ jobs:
           cd tap
           git config user.name test
           git config user.email test@example.org
-          sed -i '' "s|url .*|url \"file://$PWD\", using: :git, revision: \"$(git rev-parse HEAD)\", version: \"$(sed -n 's/^__version__ = "\(.*\)"/\1/p' src/aurecon/__init__.py)\"|" Formula/aurecon.rb
+          export COMMIT="$(git rev-parse HEAD)" VERSION="$(sed -n 's/^__version__ = "\(.*\)"/\1/p' src/aurecon/__init__.py)"
+          perl -pi -e 's|^  url .*|  url "file://$ENV{PWD}", using: :git, revision: "$ENV{COMMIT}"\n  version "$ENV{VERSION}"|' Formula/aurecon.rb
           git checkout --quiet -B main
           git commit --quiet --all --message test
           brew tap zetago-aurum/aurecon "$PWD"

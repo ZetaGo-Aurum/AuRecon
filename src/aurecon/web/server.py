@@ -42,7 +42,7 @@ from aurecon.core import doctor, laws, paths, profiles, region
 from aurecon.core.config import CHOICES, SETTINGS, Config, ConfigError, choice
 from aurecon.core.i18n import LANGUAGES, language, set_language, tr
 from aurecon.core.legal import NOTICE, law
-from aurecon.core.loose import split
+from aurecon.core.loose import parse, split
 from aurecon.core.models import ScanResult
 from aurecon.core.plan import KINDS, Plan, read_options
 from aurecon.core.profiles import PROFILES
@@ -265,12 +265,9 @@ class Desk:
             raw += part
             if len(raw) > MOST_BODY:
                 raise refuse("too large", 413)
-        try:
-            data = json.loads(raw or b"{}")
-        except ValueError:
-            raise refuse("not JSON") from None
+        data = parse(raw or b"{}")
         if not isinstance(data, dict):
-            raise refuse("not an object")
+            raise refuse("not a JSON object")
         return data
 
     @staticmethod
@@ -576,15 +573,17 @@ def listen(host: str, port: int | None) -> socket.socket:
 
 
 def serve(host: str = "127.0.0.1", port: int | None = None, browse: bool = True, names: tuple[str, ...] = ()) -> None:
-    """Runs until Ctrl+C. Raises OSError when the address cannot be used."""
+    """Runs until Ctrl+C. Raises OSError when the address cannot be used, ConfigError when the token is too short."""
     from rich.text import Text
 
     from aurecon.ui.browse import open_url
     from aurecon.ui.theme import console
 
+    token = os.environ.get("AURECON_TOKEN", "").strip() or secrets.token_urlsafe(24)
+    if len(token) < 16:  # short ones can be guessed
+        raise ConfigError(tr("AURECON_TOKEN needs at least 16 characters"))
     sock = listen(host, port)
     chosen = sock.getsockname()[1]
-    token = os.environ.get("AURECON_TOKEN", "").strip() or secrets.token_urlsafe(24)
     address = ipaddress.ip_address(sock.getsockname()[0].partition("%")[0])
     shown = "127.0.0.1" if address.is_unspecified or address.is_loopback else str(address)
     url = f"http://{f'[{shown}]' if ':' in shown else shown}:{chosen}/"

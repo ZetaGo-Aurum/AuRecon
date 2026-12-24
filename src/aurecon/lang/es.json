@@ -21,6 +21,7 @@
 "API keys": "Claves de API",
 "API keys (optional, for more sources)": "Claves de API (opcional, para más fuentes)",
 "APIs": "API",
+"AURECON_TOKEN needs at least 16 characters": "AURECON_TOKEN necesita al menos 16 caracteres",
 "Accept only addresses from a fixed list.": "Acepte solo direcciones de una lista fija.",
 "Accounts": "Cuentas",
 "Add HttpOnly to session cookies.": "Añada HttpOnly a las cookies de sesión.",

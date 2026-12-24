@@ -84,7 +84,7 @@ class Diary(BaseHTTPRequestHandler):
         host, path = self.headers["host"].rpartition(":")[0], self.path
         self.notes.append((host, path, {k.lower(): v for k, v in self.headers.items()}))
         port = self.server.server_address[1]
-        to = {"/away": f"http://localhost:{port}/landed", "/exit": "/logout", "/one": "two", "/two": "/three#x", "/loop": "/loop?", "/out": "https://evil.example/", "/bad": "http://[x"}.get(path)
+        to = {"/away": f"http://localhost:{port}/landed", "/exit": "/logout", "/one": "two", "/two": "/three#x", "/loop": "/loop?", "/ring": "gnir", "/gnir": "ring#", "/out": "https://evil.example/", "/bad": "http://[x"}.get(path)
         self.send_response(302 if to else 200)
         if to:
             self.send_header("Location", to)
@@ -117,7 +117,7 @@ def test_redirects_stay_inside_the_fence(native: bool, diary: Any, monkeypatch: 
     http = Http(Config.load(), Scope("127.0.0.1", ["localhost"], ["/logout", "localhost/secret"]), headers={"Cookie": "sid=1", "X-Bug-Bounty": "me"}, plain=True)
 
     async def go() -> dict[str, Any]:
-        paths = ("/away", "/exit", "/one", "/loop", "/out", "/bad", "/logout", "/plain")
+        paths = ("/away", "/exit", "/one", "/loop", "/ring", "/out", "/bad", "/logout", "/plain")
         got = {r.url: r async for r in engine.fetch(http, [*(here + p for p in paths), there + "/direct", there + "/secret/x"], follow=5, retries=0)}
         got |= {f"single {p}": await http.get(here + p) for p in paths}
         await http.close()
@@ -130,7 +130,7 @@ def test_redirects_stay_inside_the_fence(native: bool, diary: Any, monkeypatch: 
         assert final("/one") == ("/three", 200, 2) and got[way + "/one"].chain == [(f"{here}/one", 302), (f"{here}/two", 302)]
         assert final("/exit") == ("/exit", 302, 0) and got[way + "/exit"].location == "/logout"
         assert final("/out")[:2] == ("/out", 302) and final("/bad")[:2] == ("/bad", 302)
-        assert final("/loop")[1] == 302, "a circle ends"
+        assert final("/loop") == ("/loop", 302, 0) and final("/ring") == ("/gnir", 302, 5), "circles end"
         assert final("/plain") == ("/plain", 200, 0)
     assert "/logout" not in got and "there/secret/x" not in got and got["single /logout"].error == "scope"
     asked = {(host, path) for host, path, _ in notes}

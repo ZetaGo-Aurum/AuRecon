@@ -16,6 +16,8 @@ aurecon report 3f9a -o report.html --open
 | `.sarif` | A análise de código do GitHub e outras ferramentas de desenvolvedores |
 | `.json`, `.jsonl` | Programas |
 
+Vários alvos geram vários arquivos: `report-example.com.html` e assim por diante.
+
 ## Olhar para trás
 
 ```
@@ -53,6 +55,6 @@ aurecon https://staging.example.com -y -q --fail-on high -o result.sarif
 |---|---|
 | 0 | concluído |
 | 1 | falhou |
-| 2 | comando usado de forma errada |
+| 2 | comando usado de forma errada, ou algo na lista que não é um alvo; o resto é varrido mesmo assim |
 | 3 | um achado tão grave quanto `--fail-on`, ou pior |
 | 130 | parado com Ctrl+C; o que foi encontrado até ali é mantido |

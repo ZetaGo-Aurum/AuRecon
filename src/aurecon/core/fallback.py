@@ -16,6 +16,7 @@ import re
 import shutil
 import socket
 import subprocess
+import sys
 import time
 from collections.abc import AsyncGenerator, AsyncIterable, AsyncIterator, Iterable
 from pathlib import Path
@@ -214,14 +215,20 @@ async def output(*argv: str, timeout: float = 10) -> str:
         return ""
 
 
+def ping_command(ip: str, wait: int, system: str = sys.platform) -> list[str]:
+    """Linux counts the seconds to wait, everybody else the milliseconds."""
+    if system == "win32":
+        return ["ping", "-n", "1", "-w", str(wait * 1000), ip]
+    return ["ping", "-c", "1", "-W", str(wait if system in ("linux", "android") else wait * 1000), ip]
+
+
 async def _ping(options: dict[str, Any], lines: Lines) -> AsyncIterator[Event]:
     wait = max(1, round(int(options.get("timeout", 1000)) / 1000))
     alive = 0
     ips = await _all(lines)
 
     async def one(ip: str) -> Event | None:
-        argv = ["ping", "-n", "1", "-w", str(wait * 1000), ip] if os.name == "nt" else ["ping", "-c", "1", "-W", str(wait), ip]
-        text = await output(*argv, timeout=wait + 2)
+        text = await output(*ping_command(ip, wait), timeout=wait + 2)
         m = re.search(r"(?i)ttl[=:](\d{1,3}).{0,80}?[=<]([\d.]{1,9}) ?ms|[=<]([\d.]{1,9}) ?ms.{0,80}?ttl[=:](\d{1,3})", text)
         if not m:
             return None

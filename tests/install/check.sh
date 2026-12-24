@@ -9,7 +9,7 @@ set -eu
 
 port=${1:-8765}
 work=$(mktemp -d "${TMPDIR:-/tmp}/check.XXXXXX")
-export AURECON_HOME="$work/home" AURECON_TOKEN=check PYTHONUTF8=1
+export AURECON_HOME="$work/home" AURECON_TOKEN=a-token-for-the-check PYTHONUTF8=1
 site='' web=''
 trap 'kill $site $web 2> /dev/null || true; rm -rf "$work"' EXIT
 
@@ -55,5 +55,5 @@ run ports ":$port" aurecon ports 127.0.0.1 -y -q --ports "$port" --print port
 aurecon report -o "$work/report.html" > "$work/out" 2>&1 || fail report "$work/out"
 grep -q '</html>' "$work/report.html" || fail 'report is cut off' "$work/out"
 echo "ok   report: $(($(wc -c < "$work/report.html") / 1024)) KB"
-curl -fs --noproxy '*' -H 'Authorization: Bearer check' "http://127.0.0.1:$((port + 1))/api/state" > "$work/out" || fail 'web interface' "$work/web"
+curl -fs --noproxy '*' -H "Authorization: Bearer $AURECON_TOKEN" "http://127.0.0.1:$((port + 1))/api/state" > "$work/out" || fail 'web interface' "$work/web"
 echo "ok   web interface"

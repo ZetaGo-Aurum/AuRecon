@@ -16,6 +16,8 @@ aurecon report 3f9a -o laporan.html --open
 | `.sarif` | GitHub code scanning dan alat pengembang lain |
 | `.json`, `.jsonl` | Program |
 
+Beberapa target menghasilkan beberapa berkas: `laporan-example.com.html` dan seterusnya.
+
 ## Melihat kembali
 
 ```
@@ -53,6 +55,6 @@ aurecon https://staging.example.com -y -q --fail-on high -o hasil.sarif
 |---|---|
 | 0 | selesai |
 | 1 | gagal |
-| 2 | pemakaian perintah salah |
+| 2 | pemakaian perintah salah, atau ada isi daftar yang bukan target; sisanya tetap dipindai |
 | 3 | ada temuan setingkat `--fail-on` atau lebih parah |
 | 130 | dihentikan dengan Ctrl+C; yang sudah ditemukan tetap disimpan |

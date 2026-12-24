@@ -21,6 +21,7 @@
 "API keys": "مفاتيح API",
 "API keys (optional, for more sources)": "مفاتيح API (اختيارية، لمصادر أكثر)",
 "APIs": "واجهات API",
+"AURECON_TOKEN needs at least 16 characters": "يجب أن يتكون AURECON_TOKEN من 16 محرفًا على الأقل",
 "Accept only addresses from a fixed list.": "اقبل العناوين الموجودة في قائمة ثابتة فقط.",
 "Accounts": "الحسابات",
 "Add HttpOnly to session cookies.": "أضف HttpOnly إلى ملفات ارتباط الجلسة.",

@@ -21,6 +21,7 @@
 "API keys": "Ключи API",
 "API keys (optional, for more sources)": "Ключи API (необязательно, для большего числа источников)",
 "APIs": "API",
+"AURECON_TOKEN needs at least 16 characters": "AURECON_TOKEN должен содержать не меньше 16 символов",
 "Accept only addresses from a fixed list.": "Принимайте только адреса из постоянного списка.",
 "Accounts": "Учётные записи",
 "Add HttpOnly to session cookies.": "Добавьте HttpOnly к cookie сеанса.",

@@ -53,9 +53,7 @@ class Plan:
         plan = cls(target, profile, dict(options or {}), list(only), list(also), list(skip), profile.contact)
         if target.url:
             plan.options.setdefault("url", target.url)
-        for name in (*plan.only, *plan.also, *plan.skip):
-            if name not in load():
-                raise TargetError(tr("unknown module '{name}'; see: aurecon modules", name=name))
+        known((*plan.only, *plan.also, *plan.skip))
         for name in plan.only:
             if target.kind not in load()[name].kinds:
                 raise TargetError(tr("module '{name}' does not work on a {kind}", name=name, kind=KINDS[target.kind]))
@@ -117,6 +115,12 @@ def as_kind(text: str, kind: str) -> Target:
     if found.kind != kind:
         raise TargetError(tr("'{text}' is a {found}, not a {wanted}", text=text, found=KINDS[found.kind], wanted=KINDS[kind]))
     return found
+
+
+def known(modules: Iterable[str]) -> None:
+    for name in modules:
+        if name not in load():
+            raise TargetError(tr("unknown module '{name}'; see: aurecon modules", name=name))
 
 
 def read_options(o: Mapping[str, Any]) -> dict[str, Any]:

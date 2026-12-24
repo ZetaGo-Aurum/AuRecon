@@ -16,6 +16,8 @@ aurecon report 3f9a -o report.html --open
 | `.sarif` | Code Scanning bei GitHub und andere Werkzeuge für Entwickler |
 | `.json`, `.jsonl` | Programme |
 
+Mehrere Ziele ergeben mehrere Dateien: `report-example.com.html` und so weiter.
+
 ## Zurückblicken
 
 ```
@@ -53,6 +55,6 @@ aurecon https://staging.example.com -y -q --fail-on high -o result.sarif
 |---|---|
 | 0 | fertig |
 | 1 | fehlgeschlagen |
-| 2 | Befehl falsch benutzt |
+| 2 | Befehl falsch benutzt, oder in einer Liste steht etwas, das kein Ziel ist; der Rest wird trotzdem gescannt |
 | 3 | ein Befund, so schwer wie `--fail-on` oder schwerer |
 | 130 | mit Strg+C angehalten; das bis dahin Gefundene bleibt |

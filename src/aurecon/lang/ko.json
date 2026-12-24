@@ -21,6 +21,7 @@
 "API keys": "API 키",
 "API keys (optional, for more sources)": "API 키 (선택 사항, 더 많은 출처용)",
 "APIs": "API",
+"AURECON_TOKEN needs at least 16 characters": "AURECON_TOKEN은 16자 이상이어야 합니다",
 "Accept only addresses from a fixed list.": "고정 목록에 있는 주소만 허용하세요.",
 "Accounts": "계정",
 "Add HttpOnly to session cookies.": "세션 쿠키에 HttpOnly를 추가하세요.",

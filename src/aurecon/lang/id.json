@@ -21,6 +21,7 @@
 "API keys": "API key",
 "API keys (optional, for more sources)": "API key (opsional, menambah sumber)",
 "APIs": "API",
+"AURECON_TOKEN needs at least 16 characters": "AURECON_TOKEN harus paling sedikit 16 karakter",
 "Accept only addresses from a fixed list.": "Terima hanya alamat dari daftar tetap.",
 "Accounts": "Akun",
 "Add HttpOnly to session cookies.": "Tambahkan HttpOnly ke cookie sesi.",

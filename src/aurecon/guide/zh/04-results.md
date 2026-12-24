@@ -16,6 +16,8 @@ aurecon report 3f9a -o report.html --open
 | `.sarif` | GitHub 代码扫描和其他开发者工具 |
 | `.json`, `.jsonl` | 程序 |
 
+多个目标会生成多个文件：`report-example.com.html` 等。
+
 ## 回顾
 
 ```
@@ -52,6 +54,6 @@ aurecon https://staging.example.com -y -q --fail-on high -o result.sarif
 |---|---|
 | 0 | 完成 |
 | 1 | 失败 |
-| 2 | 命令用法错误 |
+| 2 | 命令用法错误，或列表中有不是目标的内容；其余目标照常扫描 |
 | 3 | 有一项发现达到或超过 `--fail-on` 的严重程度 |
 | 130 | 用 Ctrl+C 停止；此前找到的内容会保留 |
