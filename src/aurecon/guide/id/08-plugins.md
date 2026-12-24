@@ -10,8 +10,8 @@ from aurecon.api import Contact, T, module
 
 @module(
     "robots",
-    T("robots.txt", "robots.txt"),
-    T("Folders the owner would rather not see in a search engine", "Folder yang tidak ingin tampil di mesin pencari"),
+    T("robots.txt"),
+    T("Folder yang tidak ingin tampil di mesin pencari"),
     kinds=("web",),            # untuk situs
     contact=Contact.LIGHT,     # PASSIVE, LIGHT, atau ACTIVE (meminta izin)
     needs=("probe",),          # modul yang menemukan situsnya
@@ -28,8 +28,7 @@ async def robots(ctx):
 - `ctx.add(jenis, nilai, induk, **fakta)` menaruh sesuatu di pohon: `site`, `url`, `form`,
   `param`, `endpoint`, `email`, `document`, atau jenis buatan sendiri.
 - `ctx.find(id, aset, "bukti")` melaporkan masalah. Masalah yang belum dikenal AuRecon
-  diberi teksnya dulu:
-  `CATALOGUE["id-saya"] = Entry(Severity.LOW, T("title", "judul"), T("why", "alasan"), T("fix", "solusi"))`
+  diberi teksnya dulu: `CATALOGUE["id-saya"] = Entry(Severity.LOW, T("judul"), T("alasan"), T("solusi"))`
 - `ctx.each(jenis, *modul)` memberikan sesuatu begitu ditemukan, sampai modul-modul itu
   selesai. `ctx.result.of(jenis)` memberikan yang sudah ada; supaya mulai setelah modul lain
   selesai, tambahkan `after=("crawl",)`.

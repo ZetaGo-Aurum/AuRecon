@@ -4,8 +4,21 @@
 
 Sistem milik Anda sendiri, dan sistem yang pemiliknya mengizinkan, sebaiknya tertulis: apa,
 kapan, dan sekeras apa. Memindai tanpa izin adalah tindak pidana di banyak negara; di
-Indonesia lihat UU ITE Pasal 30. Program bug bounty yang terbuka juga merupakan izin,
-selama aturannya diikuti.
+Indonesia lihat KUHP (UU 1/2023) Pasal 332, yang sejak 2 Januari 2026 menggantikan UU ITE
+Pasal 30. Program bug bounty yang terbuka juga merupakan izin, selama aturannya diikuti.
+
+Undang-undang mana, dan pasal berapa? AuRecon membawa daftar 139 undang-undang dan
+perjanjian dari 102 negara di semua benua, masing-masing dengan tautan ke teksnya:
+
+```
+aurecon laws                 # negara Anda, menurut region di pengaturan
+aurecon laws japan           # sebuah negara, atau benua seperti europe
+aurecon laws world           # perjanjian dan aturan antarnegara
+aurecon laws research        # yang melindungi pelapor kelemahan beriktikad baik
+```
+
+Daftar ini bukan nasihat hukum. Undang-undang berubah; tanyakan kepada ahli hukum bila
+taruhannya besar.
 
 AuRecon membantu Anda tetap di dalam batas:
 

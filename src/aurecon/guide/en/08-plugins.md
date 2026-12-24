@@ -10,8 +10,8 @@ from aurecon.api import Contact, T, module
 
 @module(
     "robots",
-    T("robots.txt", "robots.txt"),
-    T("Folders the owner would rather not see in a search engine", "Folder yang tidak ingin tampil di mesin pencari"),
+    T("robots.txt"),
+    T("Folders the owner would rather not see in a search engine"),
     kinds=("web",),            # for sites
     contact=Contact.LIGHT,     # PASSIVE, LIGHT or ACTIVE (asks for permission)
     needs=("probe",),          # the module that finds the sites
@@ -28,8 +28,7 @@ async def robots(ctx):
 - `ctx.add(kind, value, parent, **facts)` puts something into the tree: a `site`, `url`,
   `form`, `param`, `endpoint`, `email`, `document`, or a kind of your own.
 - `ctx.find(id, asset, "evidence")` reports a problem. One that AuRecon does not know gets
-  its text first:
-  `CATALOGUE["my-id"] = Entry(Severity.LOW, T("title", "judul"), T("why", "alasan"), T("fix", "solusi"))`
+  its text first: `CATALOGUE["my-id"] = Entry(Severity.LOW, T("title"), T("why"), T("fix"))`
 - `ctx.each(kind, *modules)` yields things as soon as they are found, until these modules
   are done. `ctx.result.of(kind)` gives what is there already; to start only after another
   module, add `after=("crawl",)`.

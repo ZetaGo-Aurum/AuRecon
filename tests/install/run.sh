@@ -24,8 +24,7 @@ for image; do
     port=$((port + 2))
     # shellcheck disable=SC2086 # several arguments on purpose
     docker run --rm --network host -v "$here:/tests:ro" ${DOCKER_ARGS:-} \
-        -e AURECON_SITE=http://127.0.0.1:8099 -e AURECON_REPO=http://127.0.0.1:8099/repo -e "PORT=$port" \
-        "$image" sh /tests/inside.sh > "$work/$port" 2>&1 &
+        "$image" sh /tests/inside.sh http://127.0.0.1:8099 http://127.0.0.1:8099/repo "$port" > "$work/$port" 2>&1 &
     echo "$! $port $image" >> "$work/jobs"
 done
 

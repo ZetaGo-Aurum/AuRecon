@@ -1,8 +1,15 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-AuRecon-Gold-1.0
 #
+#   tests/install/inside.sh SITE REPO PORT [package|user]...
+#
 # Runs inside a container: installs, checks, updates and removes AuRecon.
 set -eu
+
+export AURECON_SITE="$1" AURECON_REPO="$2"
+port=$3
+shift 3
+[ $# -gt 0 ] || set -- package user
 
 # shellcheck disable=SC1091 # an optional hook, e.g. for a proxy
 [ -f /setup.sh ] && . /setup.sh
@@ -34,14 +41,14 @@ if ! command -v python3 > /dev/null; then
     fi
 fi
 
-for options in ${WAYS:-package user}; do
+for options; do
     [ "$options" = package ] && options='' || options=--user
     if [ -n "$options" ] && ! command -v python3 > /dev/null; then # it went with the package
         if command -v dnf > /dev/null; then dnf install -y -q python3; else zypper --quiet --non-interactive install python3; fi > "$work/log" 2>&1
     fi
     # shellcheck disable=SC2086 # empty means no argument
     setup $options
-    (cd / && sh "$here/check.sh" "$PORT")
+    (cd / && sh "$here/check.sh" "$port")
     # shellcheck disable=SC2086
     setup $options # an update
     aurecon --version

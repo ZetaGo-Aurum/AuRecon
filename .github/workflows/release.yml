@@ -132,4 +132,4 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with: { name: packages, path: dist }
-      - run: pipx run twine==7.0.0 upload dist/*.whl dist/aurecon-*[0-9].tar.gz
+      - run: pipx run twine==7.0.0 upload dist/*.whl $(find dist -regex '.*/aurecon-[0-9.]+\.tar\.gz')

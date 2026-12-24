@@ -3,8 +3,20 @@
 ## What you may scan
 
 Your own systems, and those whose owner allowed it, best in writing: what, when, and how
-hard. Scanning without permission is a crime in many countries; in Indonesia see UU ITE
-article 30. A public bug bounty programme is a permission too, within its rules.
+hard. Scanning without permission is a crime in many countries. A public bug bounty
+programme is a permission too, within its rules.
+
+Which law, and which article? AuRecon brings a list of 139 laws and treaties from 102
+countries on every continent, each with a link to its text:
+
+```
+aurecon laws                 # yours, going by the region in the settings
+aurecon laws japan           # a country, or a continent such as europe
+aurecon laws world           # treaties and rules between countries
+aurecon laws research        # who protects those who report weaknesses in good faith
+```
+
+The list is no legal advice. Laws change; ask a lawyer when it matters.
 
 AuRecon helps you to stay inside the line:
 

@@ -17,7 +17,7 @@ Type a target, choose the depth in karats, press Enter. The mouse works too.
 | `s` | Skip a module that takes too long |
 | `c` | Stop; what was found is kept |
 | `Esc` | Back |
-| `F1`, `F2` | Guide, settings |
+| `F1`, `F2`, `F3` | Guide, settings, laws |
 | `Ctrl+Q` | Quit |
 
 It fits a phone held upright as well as a wide monitor. Three golds are there to choose

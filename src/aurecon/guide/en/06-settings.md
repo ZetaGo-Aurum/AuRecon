@@ -2,7 +2,7 @@
 
 ```
 aurecon config                          # all settings and what they mean
-aurecon config set language id          # auto, en or id
+aurecon config set language ja          # one of twelve, or auto for that of your system
 aurecon config set scan.profile quick   # the depth when you name none
 aurecon config set proxy http://127.0.0.1:8080
 aurecon config unset proxy
@@ -11,6 +11,9 @@ aurecon config path                     # where the file is
 
 Every setting can also come from the environment, which is handy in containers:
 `AURECON_SCAN_PROFILE=quick aurecon example.com`.
+
+For one run in another language: `aurecon --lang fr example.com`. Arabic and Hindi look
+best in the web interface, because many terminals cannot join their letters.
 
 ## Keys
 

@@ -29,6 +29,7 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-python@v7
         with: { python-version: "3.13" }
+      - run: pip install --quiet --require-hashes -r packaging/requirements.txt
       - run: pip install --quiet -e '.[dev]'
       - run: ruff check .
       - run: mypy
@@ -58,8 +59,11 @@ jobs:
         with: { python-version: "${{ matrix.python }}" }
       - run: cargo test --release --locked --manifest-path engine/Cargo.toml
       - run: cargo build --release --locked --manifest-path engine/Cargo.toml
+      # The oldest Python meets the versions the packages carry, the others the newest.
+      - if: matrix.python == '3.10'
+        run: pip install --quiet --require-hashes -r packaging/requirements.txt
       - run: pip install --quiet -e '.[dev]'
-      - run: pytest
+      - run: pytest -ra
 
   engines:
     name: Engine for ${{ matrix.for }}
@@ -97,11 +101,11 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-python@v7
         with: { python-version: "3.13" }
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq rpm createrepo-c
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq rpm createrepo-c && pip install --quiet hatchling==1.33.0
       - uses: actions/download-artifact@v8
         with: { pattern: "engine-*", path: build/engines, merge-multiple: true }
       - run: python packaging/build.py deb termux pacman rpm portable windows wheels
-      - run: pipx run twine==7.0.0 check --strict dist/*.whl dist/aurecon-*[0-9].tar.gz
+      - run: pipx run twine==7.0.0 check --strict dist/*.whl $(find dist -regex '.*/aurecon-[0-9.]+\.tar\.gz')
       # Signed by a key that lives as long as this job, to try the signed way too.
       - run: |
           gpg --batch --passphrase '' --quick-gen-key test@example.org rsa4096 sign never
@@ -155,7 +159,7 @@ jobs:
       - run: |
           tests/install/serve.sh public dist 8099 "$RUNNER_TEMP" &
           sleep 3
-          WAYS=package PORT=8765 sh tests/install/inside.sh
+          sh tests/install/inside.sh "$AURECON_SITE" "$AURECON_REPO" 8765 package
 
   windows:
     name: Install on Windows (${{ matrix.shell }})

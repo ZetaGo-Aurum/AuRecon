@@ -163,6 +163,7 @@ fedora() {
             $sudo rm -f /etc/yum.repos.d/aurecon.repo
             say "The package does not fit this system (Python 3.10 is needed); trying without it." \
                 "Paketnya tidak cocok untuk sistem ini (butuh Python 3.10); mencoba tanpa paket."
+            $sudo dnf install -y python3.12 || true # RHEL 8 and 9 have it beside their own
             folder
         }
     fi
@@ -174,8 +175,8 @@ find_python() { # sets $py to a Python that is new enough
     for py in "${AURECON_PYTHON:-python3}" python3.15 python3.14 python3.13 python3.12 python3.11 python3.10 python; do
         has "$py" && "$py" -c 'import sys, ssl, sqlite3; sys.exit(sys.version_info < (3, 10))' 2> /dev/null && return
     done
-    die "Python 3.10 or newer is needed. Install python3 with your system's package manager, then run this again." \
-        "Butuh Python 3.10 atau lebih baru. Pasang python3 lewat manajer paket sistem Anda, lalu jalankan lagi."
+    die "Python 3.10 or newer is needed. Install it with your system's package manager, then run this again." \
+        "Butuh Python 3.10 atau lebih baru. Pasang lewat manajer paket sistem Anda, lalu jalankan lagi."
 }
 
 machine() { # name of the finished folder for this machine

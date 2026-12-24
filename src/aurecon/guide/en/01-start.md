@@ -50,6 +50,23 @@ permission, so AuRecon asks once per target. If you say no, it stays at ordinary
 Every scan is kept. `aurecon show` opens the last one again, `aurecon report -o report.html`
 turns it into a report.
 
+## In your language
+
+AuRecon starts in English and speaks twelve languages. Choose yours once:
+
+```
+aurecon config set language es
+```
+
+| | | | |
+|---|---|---|---|
+| `en` English | `ar` العربية | `de` Deutsch | `es` Español |
+| `fr` Français | `hi` हिन्दी | `id` Bahasa Indonesia | `ja` 日本語 |
+| `ko` 한국어 | `pt` Português | `ru` Русский | `zh` 中文 |
+
+`auto` follows your system. The same choice is under `F2` in the interactive screen and
+under Settings in the web interface.
+
 ## Three ways to use it
 
 - `aurecon` opens the interactive screen.

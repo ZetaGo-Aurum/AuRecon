@@ -2,7 +2,7 @@
 
 ```
 aurecon config                          # semua pengaturan dan artinya
-aurecon config set language id          # auto, en, atau id
+aurecon config set language id          # satu dari dua belas, atau auto: ikut sistem
 aurecon config set scan.profile quick   # kedalaman bila tidak disebutkan
 aurecon config set proxy http://127.0.0.1:8080
 aurecon config unset proxy
@@ -11,6 +11,10 @@ aurecon config path                     # letak berkasnya
 
 Semua pengaturan juga bisa datang dari environment, praktis untuk container:
 `AURECON_SCAN_PROFILE=quick aurecon example.com`.
+
+Untuk sekali jalan dalam bahasa lain: `aurecon --lang fr example.com`. Bahasa Arab dan
+Hindi paling baik dilihat di antarmuka web, karena banyak terminal tidak bisa menyambung
+hurufnya.
 
 ## API key
 

@@ -17,7 +17,7 @@ Ketik target, pilih kedalaman dalam karat, tekan Enter. Tetikus dan sentuhan jug
 | `s` | Melewati modul yang terlalu lama |
 | `c` | Berhenti; yang sudah ditemukan disimpan |
 | `Esc` | Kembali |
-| `F1`, `F2` | Panduan, pengaturan |
+| `F1`, `F2`, `F3` | Panduan, pengaturan, undang-undang |
 | `Ctrl+Q` | Keluar |
 
 Tampilannya pas di ponsel yang dipegang tegak maupun di monitor lebar. Ada tiga macam emas:

@@ -51,6 +51,23 @@ sebatas kunjungan biasa.
 Semua pemindaian disimpan. `aurecon show` membuka yang terakhir, dan
 `aurecon report -o laporan.html` mengubahnya menjadi laporan.
 
+## Dalam bahasa Anda
+
+AuRecon mulai dalam bahasa Inggris dan menguasai dua belas bahasa. Pilih sekali saja:
+
+```
+aurecon config set language id
+```
+
+| | | | |
+|---|---|---|---|
+| `en` English | `ar` العربية | `de` Deutsch | `es` Español |
+| `fr` Français | `hi` हिन्दी | `id` Bahasa Indonesia | `ja` 日本語 |
+| `ko` 한국어 | `pt` Português | `ru` Русский | `zh` 中文 |
+
+`auto` mengikuti sistem Anda. Pilihan yang sama ada di `F2` pada layar interaktif dan di
+Pengaturan pada antarmuka web.
+
 ## Tiga cara memakai
 
 - `aurecon` membuka layar interaktif.
