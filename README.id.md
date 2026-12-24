@@ -74,8 +74,15 @@ Kedalaman diukur dengan karat. Makin murni emasnya, makin dalam galiannya:
 | **18K** | `standard` | Menambah port, berkas tersembunyi, dan tebakan subdomain. |
 | **24K** | `deep` | Semua 65.535 port, daftar 100.000 kata, folder di dalam folder. |
 
-Panduannya sudah ada di dalam program: `aurecon guide`, atau `F1` di layar interaktif. Bahasanya
-mengikuti sistem Anda, atau atur dengan `aurecon config set language id`.
+Panduannya sudah ada di dalam program: `aurecon guide`, atau `F1` di layar interaktif.
+
+## Dalam bahasa Anda
+
+AuRecon mulai dalam bahasa Inggris. `aurecon config set language id` mengubahnya untuk seterusnya;
+bisa juga lewat `F2` di layar interaktif atau Pengaturan di antarmuka web.
+
+English · العربية · Deutsch · Español · Français · हिन्दी · Bahasa Indonesia · 日本語 · 한국어 ·
+Português · Русский · 中文
 
 ## Yang ditemukan
 
@@ -116,10 +123,10 @@ Tanpa mesin native, pengganti dalam Python mengambil alih, jadi AuRecon jalan di
 jalan. Modul mulai begitu ada bahan untuknya, dan satu yang gagal tidak menghentikan yang lain. Anda
 bisa [menulis modul sendiri](src/aurecon/guide/id/08-plugins.md) dalam sepuluh baris.
 
-Lebih dari enam puluh proyek publik dipelajari sebelum menulis baris pertama, antara lain subfinder,
-amass, katana, feroxbuster, bbot, PhoneInfoga, WhatsMyName, dan Kismet. Hasilnya ada di
-[docs/RESEARCH.md](docs/RESEARCH.md). Tidak ada kode yang disalin dari proyek-proyek itu; pustaka dan
-data yang dipakai tercantum di [NOTICE.md](NOTICE.md).
+Sekitar sembilan puluh proyek publik ditinjau lebih dulu, antara lain subfinder, amass, katana,
+feroxbuster, bbot, PhoneInfoga, WhatsMyName, dan Kismet. Yang dipelajari AuRecon dari mereka, dan di
+mana ia memilih jalannya sendiri, ada di [docs/RESEARCH.md](docs/RESEARCH.md). Tidak ada kode yang
+disalin dari proyek-proyek itu; pustaka dan data yang dipakai tercantum di [NOTICE.md](NOTICE.md).
 
 ```sh
 git clone https://github.com/ZetaGo-Aurum/AuRecon && cd AuRecon
@@ -135,9 +142,18 @@ Lihat [CONTRIBUTING.md](CONTRIBUTING.md) dan, untuk rilis dan sumber paket,
 AuRecon dibuat untuk sistem milik Anda atau yang boleh Anda uji, dan untuk informasi publik yang
 dipakai secara sah. Ia bertanya sebelum setiap pengujian aktif dan menyimpan catatan bertanggal dari
 jawaban Anda. Ia tidak membobol, tidak menebak kata sandi, tidak mengganggu WiFi, dan tidak mengaku
-bisa melacak lokasi ponsel. Memindai milik orang lain tanpa izin dapat dipidana (UU ITE Pasal 30).
-Apa yang keluar dari mesin Anda, dan kepada siapa, tertulis di
+bisa melacak lokasi ponsel. Apa yang keluar dari mesin Anda, dan kepada siapa, tertulis di
 [Izin dan privasi](src/aurecon/guide/id/07-privacy.md).
+
+Memindai milik orang lain tanpa izin adalah tindak pidana di kebanyakan negara; di Indonesia lihat
+KUHP (UU 1/2023) Pasal 332, yang sejak 2 Januari 2026 menggantikan UU ITE Pasal 30.
+`aurecon laws japan` menyebutkan undang-undang dan pasalnya: daftarnya mencakup 102 negara di semua
+benua serta perjanjian antarnegara, seluruhnya 139 rujukan, masing-masing dengan tautan ke teksnya.
+Daftar itu juga bisa dibaca sebagai satu halaman, [docs/LAWS.md](docs/LAWS.md). Ini bukan nasihat
+hukum.
+
+Menemukan kelemahan di AuRecon sendiri? [SECURITY.md](SECURITY.md) menjelaskan ke mana
+melaporkannya.
 
 ## Lisensi
 

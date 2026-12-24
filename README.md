@@ -75,6 +75,14 @@ Depth is measured in karats. The purer the gold, the deeper the dig:
 
 The guide comes with the program: `aurecon guide`, or `F1` in the interactive screen.
 
+## In your language
+
+AuRecon starts in English. `aurecon config set language es` changes that for good, and so does
+`F2` in the interactive screen or Settings in the web interface.
+
+English · العربية · Deutsch · Español · Français · हिन्दी · Bahasa Indonesia · 日本語 · 한국어 ·
+Português · Русский · 中文
+
 ## What it finds
 
 - **Domain**: subdomains from 14 sources and by guessing, all DNS records, SPF, DMARC, DKIM, DNSSEC,
@@ -112,10 +120,10 @@ Without the engine a stand-in in Python takes over, so AuRecon runs wherever Pyt
 start as soon as there is something for them, and one failing never stops the others. You can
 [write your own](src/aurecon/guide/en/08-plugins.md) in ten lines.
 
-More than sixty public projects were studied before a line was written, among them subfinder, amass,
-katana, feroxbuster, bbot, PhoneInfoga, WhatsMyName and Kismet. What came out of it is in
-[docs/RESEARCH.md](docs/RESEARCH.md). No code was copied from them; libraries and data in use are
-listed in [NOTICE.md](NOTICE.md).
+Some ninety public projects were surveyed first, among them subfinder, amass, katana, feroxbuster,
+bbot, PhoneInfoga, WhatsMyName and Kismet. What AuRecon learned from them, and where it goes its own
+way, is in [docs/RESEARCH.md](docs/RESEARCH.md). No code was copied from them; libraries and data in
+use are listed in [NOTICE.md](NOTICE.md).
 
 ```sh
 git clone https://github.com/ZetaGo-Aurum/AuRecon && cd AuRecon
@@ -130,8 +138,15 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) and, for releases and package sources,
 
 AuRecon is for systems you own or may test, and for public information used lawfully. It asks before
 every active test and keeps a dated record of your answer. It does not break in, guess passwords,
-disturb WiFi, or claim to locate a phone. Scanning others without permission can be a crime. What
-leaves your machine, and to whom, is written down in [Permission and privacy](src/aurecon/guide/en/07-privacy.md).
+disturb WiFi, or claim to locate a phone. What leaves your machine, and to whom, is written down in
+[Permission and privacy](src/aurecon/guide/en/07-privacy.md).
+
+Scanning others without permission is a crime in most countries. `aurecon laws japan` names the law
+and the article: the list covers 102 countries on every continent and the treaties between them, 139
+references in all, each with a link to the text. You can also read it as one page,
+[docs/LAWS.md](docs/LAWS.md). It is no legal advice.
+
+Found a weakness in AuRecon itself? [SECURITY.md](SECURITY.md) says where to report it.
 
 ## Licence
 

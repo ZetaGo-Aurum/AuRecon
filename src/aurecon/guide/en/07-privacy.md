@@ -40,10 +40,12 @@ Your targets have to be looked up somewhere. These services learn what you ask f
 | a site | its name: certspotter, crt.sh, hackertarget, rapiddns, anubisdb, subdomain.center, urlscan, web.archive.org, commoncrawl, rdap.org |
 | | its addresses: Shodan InternetDB, ipwho.is, rdap.org, Team Cymru (DNS) |
 | | names and versions of script libraries, without the site: osv.dev |
+| a network or an AS number | it: rdap.org, RIPEstat, PeeringDB |
 | an email address | the address: Gravatar and Have I Been Pwned or XposedOrNot (as a request about it), keys.openpgp.org |
 | a username | the name: the 90 sites that are checked |
 | a phone number | nothing, unless you set a Numverify key |
 | a file, WiFi, your network | nothing |
+| anything, where your network blocks or bends DNS | the names: Cloudflare, or else Google or Quad9 (DNS over HTTPS, see `network.doh`) |
 
 Services for which you set a key are asked as well. `--skip` leaves out modules you do not
 want, for example `--skip subs,history,intel`. AuRecon itself collects nothing: no

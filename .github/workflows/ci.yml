@@ -66,21 +66,25 @@ jobs:
       - run: pytest -ra
 
   engines:
-    name: Engine for ${{ matrix.for }}
+    name: Engine for ${{ matrix.target }}
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        include:
-          - for: Linux
-            targets: x86_64-unknown-linux-musl aarch64-unknown-linux-musl arm-unknown-linux-musleabihf i686-unknown-linux-musl riscv64gc-unknown-linux-musl
-          - for: Android
-            targets: aarch64-linux-android armv7-linux-androideabi x86_64-linux-android i686-linux-android
-          - for: macOS and Windows
-            targets: universal2-apple-darwin x86_64-pc-windows-gnu
-            needs: x86_64-apple-darwin aarch64-apple-darwin x86_64-pc-windows-gnu
+        target:
+          - x86_64-unknown-linux-musl
+          - aarch64-unknown-linux-musl
+          - arm-unknown-linux-musleabihf
+          - i686-unknown-linux-musl
+          - riscv64gc-unknown-linux-musl
+          - aarch64-linux-android
+          - armv7-linux-androideabi
+          - x86_64-linux-android
+          - i686-linux-android
+          - universal2-apple-darwin
+          - x86_64-pc-windows-gnu
     env:
-      TARGETS: ${{ matrix.targets }}
-      NEEDS: ${{ matrix.needs || matrix.targets }}
+      TARGET: ${{ matrix.target }}
+      NEEDS: ${{ matrix.target == 'universal2-apple-darwin' && 'x86_64-apple-darwin aarch64-apple-darwin' || matrix.target }}
     steps:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
@@ -88,9 +92,9 @@ jobs:
         with: { python-version: "3.13" }
       - run: pip install --quiet cargo-zigbuild==0.25.1 ziglang==0.17.1
       - run: rustup target add $NEEDS
-      - run: ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}" packaging/engine.sh engines $TARGETS
+      - run: ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}" packaging/engine.sh engines "$TARGET"
       - uses: actions/upload-artifact@v7
-        with: { name: "engine-${{ strategy.job-index }}", path: engines, retention-days: 7 }
+        with: { name: "engine-${{ matrix.target }}", path: engines, retention-days: 7 }
 
   packages:
     name: Packages

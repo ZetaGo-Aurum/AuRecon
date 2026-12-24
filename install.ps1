@@ -78,7 +78,7 @@ param([switch]$Uninstall)
         }
     }
 
-    function Install-Source {
+    function Install-Source([string]$Folder) {
         $python = Find-Python
         if (-not $python) {
             throw (Text 'There is no finished package yet and no Python 3.10 or newer to build one. Get Python: winget install Python.Python.3.14' `
@@ -86,7 +86,7 @@ param([switch]$Uninstall)
         }
         Say 'Installing from the source code; the slower stand-in in Python replaces the native engine.' `
             'Memasang dari kode sumber; mesin native diganti pengganti dalam Python yang lebih lambat.'
-        $code = if ($Here -and (Test-Path (Join-Path $Here 'pyproject.toml'))) { $Here } else { "$repo/archive/refs/heads/main.zip" }
+        $code = if ($Folder -and (Test-Path (Join-Path $Folder 'pyproject.toml'))) { $Folder } else { "$repo/archive/refs/heads/main.zip" }
         Remove-Old
         & $python -m venv "$app\venv"
         if ($LASTEXITCODE -eq 0) { & "$app\venv\Scripts\python.exe" -m pip install --quiet --disable-pip-version-check $code }
@@ -121,7 +121,7 @@ param([switch]$Uninstall)
             New-Item -ItemType Directory (Split-Path $app) -Force | Out-Null
             Move-Item (Get-ChildItem "$work\new" -Directory | Select-Object -First 1).FullName $app
         } else {
-            Install-Source
+            Install-Source $Here
         }
     } finally {
         Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue

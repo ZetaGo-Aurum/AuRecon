@@ -1,15 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-AuRecon-Gold-1.0
 #
-# git tag v1.0.0 && git push origin v1.0.0
+# Actions → Release → Run workflow, on main.
 #
-# Runs all checks, then publishes the same files: a GitHub release, the package
-# repositories on GitHub Pages, the container image and, if wished, PyPI.
-# docs/PUBLISHING.md explains the one-time setup.
+# Runs all checks, then publishes the same files: a GitHub release with its tag,
+# the package repositories on GitHub Pages, the container image and, if wished,
+# PyPI. docs/PUBLISHING.md explains the one-time setup.
 name: Release
 
 on:
-  push:
-    tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -22,14 +21,21 @@ jobs:
   version:
     name: Version
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.read.outputs.version }}
     steps:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
-      - run: |
-          grep -qx "__version__ = \"${GITHUB_REF_NAME#v}\"" src/aurecon/__init__.py || {
-            echo "::error::The tag is $GITHUB_REF_NAME but src/aurecon/__init__.py says otherwise."
-            exit 1
-          }
+      - id: read
+        run: |
+          stop() { echo "::error::$1"; exit 1; }
+          version=$(python3 scripts/version.py) || stop "The files do not agree on the version: python scripts/version.py"
+          [ "$GITHUB_REF" = refs/heads/main ] || stop "Releases are made from main."
+          ! gh release view "v$version" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 || stop "$version is out already. Raise the version first: python scripts/version.py NEW"
+          grep -q "^## $version " CHANGELOG.md || stop "CHANGELOG.md says nothing about $version."
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
 
   ci:
     name: Checks
@@ -38,18 +44,20 @@ jobs:
 
   release:
     name: GitHub release
-    needs: ci
+    needs: [version, ci]
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
       - uses: actions/download-artifact@v8
         with: { name: packages, path: dist }
       # The part of CHANGELOG.md about this version.
-      - run: awk -v v="${GITHUB_REF_NAME#v}" '/^## / { on = index($2, v) == 1; next } on' CHANGELOG.md > notes.md
-      - run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "AuRecon ${GITHUB_REF_NAME#v}" --notes-file notes.md
+      - run: awk -v v="$VERSION" '/^## / { on = $2 == v; next } on' CHANGELOG.md > notes.md
+      - run: gh release create "v$VERSION" dist/* --target "$GITHUB_SHA" --title "AuRecon $VERSION" --notes-file notes.md
         env:
           GH_TOKEN: ${{ github.token }}
 
@@ -92,7 +100,7 @@ jobs:
 
   image:
     name: Container image
-    needs: release
+    needs: [version, release]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -114,9 +122,10 @@ jobs:
           echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           docker buildx create --use
           docker buildx build --push --platform linux/amd64,linux/arm64 --build-context app=ready \
-            --tag ghcr.io/zetago-aurum/aurecon:latest --tag "ghcr.io/zetago-aurum/aurecon:${GITHUB_REF_NAME#v}" .
+            --tag ghcr.io/zetago-aurum/aurecon:latest --tag "ghcr.io/zetago-aurum/aurecon:$VERSION" .
         env:
           TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
 
   pypi:
     name: PyPI

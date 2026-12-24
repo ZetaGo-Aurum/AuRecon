@@ -45,10 +45,12 @@ tanyakan:
 | situs | namanya: certspotter, crt.sh, hackertarget, rapiddns, anubisdb, subdomain.center, urlscan, web.archive.org, commoncrawl, rdap.org |
 | | alamat IP-nya: Shodan InternetDB, ipwho.is, rdap.org, Team Cymru (DNS) |
 | | nama dan versi pustaka skrip, tanpa nama situsnya: osv.dev |
+| jaringan atau nomor AS | jaringan atau nomor itu: rdap.org, RIPEstat, PeeringDB |
 | alamat email | alamatnya: Gravatar dan Have I Been Pwned atau XposedOrNot (sebagai pertanyaan tentangnya), keys.openpgp.org |
 | nama pengguna | namanya: 90 situs yang diperiksa |
 | nomor telepon | tidak ada, kecuali Anda memasang key Numverify |
 | berkas, WiFi, jaringan Anda | tidak ada |
+| apa pun, bila jaringan Anda memblokir atau membelokkan DNS | nama-namanya: Cloudflare, atau Google atau Quad9 (DNS lewat HTTPS, lihat `network.doh`) |
 
 Layanan yang key-nya Anda pasang ikut ditanya. `--skip` melewati modul yang tidak
 diinginkan, misalnya `--skip subs,history,intel`. AuRecon sendiri tidak mengumpulkan apa

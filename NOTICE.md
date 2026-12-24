@@ -43,7 +43,7 @@ The Windows package also contains the embeddable Python from python.org, under t
 | Big word lists, only if you fetch them | [SecLists](https://github.com/danielmiessler/SecLists) | MIT |
 
 Everything else in `src/aurecon/data` (technology signatures, exposed-file rules,
-sites for user names, ports, small word lists) was compiled for AuRecon and is under
+sites for user names, ports, small word lists, the list of laws) was compiled for AuRecon and is under
 AuRecon's own licences.
 
 ## Ideas

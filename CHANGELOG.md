@@ -8,7 +8,11 @@ First release.
   crawler, JavaScript, hidden paths, APIs, documents, archives and screenshots.
 - WiFi, local network, phone numbers, email addresses, user names, IP addresses, network
   ranges, AS numbers, device addresses and files.
-- Interactive screen, web interface and commands, in English and Indonesian.
+- Interactive screen, web interface and commands, in twelve languages: English, Arabic,
+  Chinese, French, German, Hindi, Indonesian, Japanese, Korean, Portuguese, Russian and
+  Spanish.
+- 139 laws and treaties on computer crime, personal data and security research, from 102
+  countries and 10 international organisations: `aurecon laws` and docs/LAWS.md.
 - Reports as HTML, Markdown, JSON, JSON lines, CSV, SARIF and text; history and
   comparison of scans.
 - Native engine in Rust and C, with a Python stand-in where it does not run.

@@ -16,7 +16,9 @@ from pathlib import Path
 
 import pytest
 
-from tests.conftest import Shell
+from aurecon import __version__
+
+from .conftest import ROOT, Shell, script
 
 
 @pytest.fixture(scope="module")
@@ -173,3 +175,10 @@ def test_ctrl_c_keeps_what_was_found(sh: Shell, slow: str) -> None:
     assert p.returncode == 130 and "Traceback" not in err and "never retrieved" not in err, err
     rows = json.loads(sh("scans", "--json"))
     assert rows[0]["status"] == "cancelled" and rows[0]["counts"].get("site") == 1 and rows[0]["id"] in out
+
+
+def test_every_file_names_the_same_version(sh: Shell) -> None:
+    tool = script("version")
+    assert set(tool.versions().values()) == {__version__}
+    assert f"\n## {__version__} " in (ROOT / "CHANGELOG.md").read_text("utf-8")
+    assert __version__ in sh("--version")
