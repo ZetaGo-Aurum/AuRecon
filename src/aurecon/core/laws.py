@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from functools import cache
 from typing import Any
 
-from aurecon.core.i18n import T, language, tr
+from aurecon.core.i18n import LANGUAGES, T, language, tr, translate
 from aurecon.core.paths import package_data
 from aurecon.core.targets import Target
 
@@ -134,16 +134,19 @@ def place_name(place: str) -> str:
     return here if here != english(place) else _names().get(place, {}).get(language(), here)
 
 
+@cache
+def _codes() -> dict[str, str]:
+    """Every name in every language AuRecon speaks, and those of `_names`, to the code of the place."""
+    out = {"uk": "GB", "england": "GB", "usa": "US", "uae": "AE"}
+    for code in (*BODIES, *_names()):
+        for name in (code, *(translate(lang, english(code)) for lang in LANGUAGES), *_names().get(code, {}).values()):
+            out.setdefault(name.casefold(), code)
+    return out
+
+
 def country(text: str) -> str:
     """The code for `jp`, `Japan`, `Jepang` or `日本`; empty if it names no place."""
-    wanted = text.strip().casefold()
-    code = {"uk": "GB", "england": "GB", "usa": "US", "uae": "AE"}.get(wanted, wanted.upper())
-    if code in BODIES or code in _names():
-        return code
-    for code in (*BODIES, *_names()):
-        if wanted == place_name(code).casefold() or wanted in (x.casefold() for x in _names().get(code, {}).values()):
-            return code
-    return ""
+    return _codes().get(text.strip().casefold(), "")
 
 
 def of_country(code: str) -> list[Law]:
@@ -155,6 +158,9 @@ def _matches(text: str) -> list[Law]:
     if code := country(text):
         return of_country(code)
     wanted = text.casefold()
+    for key, label in REGIONS.items():
+        if wanted in (key, label.en.casefold(), str(label).casefold()):
+            return [x for x in all_laws() if x.region == key]
 
     def named(table: dict[str, T]) -> set[str]:
         return {key for key, label in table.items() if wanted == key or wanted in label.en.casefold() or wanted in str(label).casefold()}

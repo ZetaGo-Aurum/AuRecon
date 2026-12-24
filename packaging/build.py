@@ -221,7 +221,7 @@ def generated(kit: Kit) -> Tree:
             def man(lang: str) -> File:
                 return File(zipped(ask(str(ROOT / "packaging/manpage.py"), VERSION, str(EPOCH), lang=lang)))
 
-            others = sorted(path.stem for path in (ROOT / "src/aurecon/lang").glob("*.json"))
+            others = sorted(path.stem for path in (ROOT / "src/aurecon/lang").glob("*.json") if path.stem != "en")
             with ThreadPoolExecutor(os.cpu_count()) as pool:
                 pages = pool.map(man, ["en", *others])
                 shells = pool.map(lambda shell: File(ask("-m", "aurecon", "completion", shell)), ("bash", "zsh", "fish"))

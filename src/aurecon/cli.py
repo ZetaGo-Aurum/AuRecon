@@ -169,7 +169,8 @@ def _permission(plan: Plan, yes: bool, cfg: Config, screen: Console) -> None:
     if sys.stdin.isatty():
         from aurecon.core.legal import law
 
-        screen.print(law(cfg, plan.target), style="dim", markup=False)
+        if text := law(cfg, plan.target):
+            screen.print(text, style="dim", markup=False)
         if click.confirm(plan.question, default=False, err=True):
             plan.allow("asked")
             return

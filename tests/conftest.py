@@ -12,7 +12,12 @@ for name in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_prox
     os.environ.pop(name, None)
 
 import asyncio
+import importlib.util
+import subprocess
+import sys
 from collections.abc import AsyncIterator, Iterator
+from pathlib import Path
+from types import ModuleType
 from typing import Any
 
 import pytest
@@ -24,10 +29,42 @@ from aurecon.core.models import ScanResult
 from aurecon.core.profiles import PROFILES
 from aurecon.core.scan import Scan
 
+ROOT = Path(__file__).resolve().parent.parent
+
 
 @pytest.fixture(autouse=True)
 def english() -> None:
     set_language("en")
+
+
+def script(name: str) -> ModuleType:
+    """One of the maintainers' tools in scripts/ or packaging/."""
+    path = next((p for p in (ROOT / "scripts" / f"{name}.py", ROOT / "packaging" / f"{name}.py") if p.exists()), None)
+    if not path:
+        pytest.skip("only in a checkout")
+    spec = importlib.util.spec_from_file_location(f"aurecon_{name}", path)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class Shell:
+    def __init__(self, home: Path) -> None:
+        self.home = home
+        self.env = {**os.environ, "AURECON_HOME": str(home), "PYTHONPATH": str(ROOT / "src"), "AURECON_LANG": "en", "PYTHONUTF8": "1"}
+
+    def __call__(self, *args: str, stdin: str = "", code: int = 0, lang: str = "en") -> str:
+        done = subprocess.run([sys.executable, "-m", "aurecon", *args], input=stdin, capture_output=True, text=True, timeout=90, env={**self.env, "AURECON_LANG": lang}, cwd=self.home, encoding="utf-8")
+        assert done.returncode == code, f"{args}: {done.returncode}\n{done.stdout}\n{done.stderr}"
+        assert "Traceback" not in done.stderr, done.stderr
+        self.err = done.stderr
+        return done.stdout
+
+
+@pytest.fixture(scope="module")
+def sh(tmp_path_factory: pytest.TempPathFactory) -> Shell:
+    return Shell(tmp_path_factory.mktemp("home"))
 
 
 class FakeEngine:

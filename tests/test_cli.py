@@ -16,25 +16,7 @@ from pathlib import Path
 
 import pytest
 
-SRC = str(Path(__file__).resolve().parent.parent / "src")
-
-
-class Shell:
-    def __init__(self, home: Path) -> None:
-        self.home = home
-        self.env = {**os.environ, "AURECON_HOME": str(home), "PYTHONPATH": SRC, "AURECON_LANG": "en", "PYTHONUTF8": "1"}
-
-    def __call__(self, *args: str, stdin: str = "", code: int = 0, lang: str = "en") -> str:
-        done = subprocess.run([sys.executable, "-m", "aurecon", *args], input=stdin, capture_output=True, text=True, timeout=90, env={**self.env, "AURECON_LANG": lang}, cwd=self.home, encoding="utf-8")
-        assert done.returncode == code, f"{args}: {done.returncode}\n{done.stdout}\n{done.stderr}"
-        assert "Traceback" not in done.stderr, done.stderr
-        self.err = done.stderr
-        return done.stdout
-
-
-@pytest.fixture(scope="module")
-def sh(tmp_path_factory: pytest.TempPathFactory) -> Shell:
-    return Shell(tmp_path_factory.mktemp("home"))
+from tests.conftest import Shell
 
 
 @pytest.fixture(scope="module")

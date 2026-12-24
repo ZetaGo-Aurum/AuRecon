@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-AuRecon-Gold-1.0
 """The catalogue of findings: what it is, why it matters, how to fix it.
 
-Modules report an id and the facts; the words live here, in both languages, so
+Modules report an id and the facts; the words live here, for every language, so
 every report says the same thing and a scan can be re-read in another language.
 """
 

@@ -31,7 +31,7 @@ from aurecon.report import html  # noqa: E402
 HOLES = re.compile(r"\{(\w*)\}")
 FORMS = re.compile(r"\{(\w+):[^{}|]*\|[^{}|]*\}")  # {count:singular|plural}, only in translations
 # Calls whose text comes from the data below instead of from the code.
-FROM_DATA = {"tr(x.note)", "tr(english(place))", "tr(en)", "translate(code, text.en)"}
+FROM_DATA = {"tr(x.note)", "tr(english(place))", "tr(en)", "translate(code, text.en)", "translate(lang, english(code))"}
 
 
 def calls(tree: ast.AST) -> Iterator[tuple[ast.Call, ast.expr | None]]:
