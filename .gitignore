@@ -14,9 +14,12 @@ dist/
 venv/
 .mypy_cache/
 .ruff_cache/
-.pytest_cache/
 .coverage
 htmlcov/
+
+# The owner's tests stay on the owner's machine
+/tests/
+.pytest_cache/
 
 # Embedded engine binaries (built during packaging)
 /src/aurecon/_bin/

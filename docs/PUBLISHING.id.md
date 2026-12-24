@@ -30,7 +30,8 @@ Semuanya bisa dilakukan lewat browser, juga dari ponsel.
    harus mempercayai kunci baru secara manual.
 
    Tanpa secret itu rilis tetap jalan. Repositorinya jadi tidak bertanda tangan, dan pemasang akan
-   memberitahukannya.
+   memberitahukannya. Kuncinya boleh menyusul di rilis mana pun: yang sudah memasang tetap menerima
+   pembaruan, dan tanda tangannya diperiksa sejak `install.sh` dijalankan lagi.
 
 4. **Buka jalur laporan kerentanan yang privat**: Settings → Advanced Security → Private
    vulnerability reporting → Enable. [SECURITY.md](../SECURITY.md) mengarahkan orang ke sana.
@@ -66,6 +67,10 @@ memasangnya di selusin sistem, dan baru kemudian menerbitkan berkas yang sama:
 Bila satu pemeriksaan gagal, tidak ada yang diterbitkan. Perbaiki, lalu tekan tombolnya lagi. Versi
 yang sudah terbit tidak pernah diganti: naikkan nomornya.
 
+Halaman rilis mencantumkan github-actions sebagai penerbitnya. Supaya nama Anda yang tercantum,
+simpan dulu sebuah draf sebelum menekan tombol: Releases → Draft a new release → Tag `v1.1.0` → Save
+draft. Alur ini lalu mengisinya dengan paket dan teksnya, dan menerbitkannya.
+
 GitHub sering kehabisan mesin Mac, jadi rilis tidak menunggunya. Pemeriksaan di macOS berjalan setiap
 kali ada commit masuk: lihat alur CI terakhir di `main` sebelum menekan tombol. Kalau di sana sebuah
 pekerjaan macOS *cancelled*, tidak ada Mac yang kosong dalam lima belas menit; buka alurnya dan pilih
@@ -90,7 +95,8 @@ python packaging/build.py repos --site https://example.org/aurecon --sign "AuRec
 ```
 
 `dist/` lalu berisi paket-paketnya dan `public/` sebuah folder untuk server web apa pun. Sumber yang
-sama menghasilkan bita yang sama. `tests/install/run.sh IMAGE…` mencoba keduanya di container baru.
+sama menghasilkan bita yang sama. Untuk mencobanya, sajikan folder itu dengan `python -m http.server`
+dan beri tahu pemasang alamatnya: `AURECON_SITE=http://… sh install.sh`.
 
 ## Masuk ke koleksi resmi tiap sistem
 

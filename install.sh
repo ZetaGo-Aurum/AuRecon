@@ -98,11 +98,11 @@ with_apt() { # folder of the repository, prefix of the system
         $sudo mkdir -p "$etc/keyrings"
         $sudo cp "$work/aurecon.gpg" "$etc/keyrings/aurecon.gpg"
         $sudo chmod 644 "$etc/keyrings/aurecon.gpg"
-        trust="signed-by=$etc/keyrings/aurecon.gpg"
+        trust="signed-by=$etc/keyrings/aurecon.gpg" list=stable
     else
-        trust="trusted=yes"
+        trust="trusted=yes" list=unsigned
     fi
-    echo "deb [$trust] $site/$1 stable main" > "$work/list"
+    echo "deb [$trust] $site/$1 $list main" > "$work/list"
     $sudo mkdir -p "$etc/sources.list.d"
     $sudo cp "$work/list" "$etc/sources.list.d/aurecon.list"
     $sudo chmod 644 "$etc/sources.list.d/aurecon.list"
@@ -132,9 +132,16 @@ termux() {
     pkg install -y aurecon
 }
 
+pacman_conf() { # takes our part out of the settings and adds what comes in instead
+    awk '/^\[/ { ours = ($0 == "[aurecon]") } ours { next } /^$/ { blank = blank "\n"; next } { printf "%s%s\n", blank, $0; blank = "" }' \
+        /etc/pacman.conf > "$work/conf"
+    cat >> "$work/conf"
+    $sudo cp "$work/conf" /etc/pacman.conf
+}
+
 arch() {
     root
-    level='Optional TrustAll'
+    level=Never # should the repository be signed one day, pacman would stop at a key it does not know
     if key aurecon.asc; then
         $sudo pacman-key --init > /dev/null 2>&1 || true
         $sudo pacman-key --add "$work/aurecon.asc"
@@ -142,10 +149,8 @@ arch() {
         $sudo pacman-key --lsign-key "$print"
         level='Required DatabaseOptional'
     fi
-    if ! grep -q '^\[aurecon\]' /etc/pacman.conf; then
-        # shellcheck disable=SC2016 # pacman fills in $arch
-        printf '\n[aurecon]\nSigLevel = %s\nServer = %s/arch/$arch\n' "$level" "$site" | $sudo tee -a /etc/pacman.conf > /dev/null
-    fi
+    # shellcheck disable=SC2016 # pacman fills in $arch
+    printf '\n[aurecon]\nSigLevel = %s\nServer = %s/arch/$arch\n' "$level" "$site" | pacman_conf
     # Without Python the whole system is brought up to date with it: Arch does not
     # support installing new libraries into an old system.
     if has python3; then $sudo pacman -Sy --noconfirm --needed aurecon; else $sudo pacman -Syu --noconfirm --needed aurecon; fi
@@ -309,8 +314,8 @@ uninstall() {
     elif has pacman && pacman -Q aurecon > /dev/null 2>&1; then
         root
         $sudo pacman -R --noconfirm aurecon
-        awk '/^\[/ { ours = ($0 == "[aurecon]") } !ours' /etc/pacman.conf > "$work/conf"
-        $sudo cp "$work/conf" /etc/pacman.conf
+        pacman_conf < /dev/null
+        $sudo rm -f /var/lib/pacman/sync/aurecon.*
         gone=1
     elif has rpm && rpm -q aurecon > /dev/null 2>&1; then
         root

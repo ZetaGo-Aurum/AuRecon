@@ -1,0 +1,4 @@
+# Who may stand in the history of this repository: its owner, and whoever the owner adds here.
+# One account per line, written as GitHub's own address for it (github.com/settings/emails).
+# Checks fail for any other author, committer or co-author: scripts/authors.py
+185160235+ZetaGo-Aurum@users.noreply.github.com

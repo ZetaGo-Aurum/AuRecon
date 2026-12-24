@@ -42,7 +42,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "ruff>=0.8", "mypy>=1.13", "hatchling>=1.27", "build"]
+dev = ["ruff>=0.8", "mypy>=1.13", "hatchling>=1.27", "build"]
 
 [project.urls]
 Homepage = "https://github.com/ZetaGo-Aurum/AuRecon"
@@ -61,13 +61,13 @@ packages = ["src/aurecon"]
 exclude = ["src/aurecon/_bin"]  # packaging/build.py adds the engine for each machine
 
 [tool.hatch.build.targets.sdist]
-include = ["src", "engine", "packaging", "scripts", "docs", "tests", "install.sh", "install.ps1", "README.md", "README.id.md", "LICENSE", "LICENSE-GOLD.md", "NOTICE.md", "CHANGELOG.md"]
+include = ["src", "engine", "packaging", "scripts", "docs", "install.sh", "install.ps1", "README.md", "README.id.md", "LICENSE", "LICENSE-GOLD.md", "NOTICE.md", "CHANGELOG.md"]
 exclude = ["engine/target", "packaging/windows/target", "src/aurecon/_bin"]
 
 [tool.ruff]
 target-version = "py310"
 line-length = 200
-src = ["src", "tests"]
+src = ["src"]
 extend-exclude = ["engine"]
 
 [tool.ruff.lint]
@@ -92,15 +92,7 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "src/aurecon/core/{loose,targets}.py" = ["TID251"]
-"tests/*" = ["F841", "B011", "TID251"]
 "packaging/files/aurecon.py" = ["UP"]  # an old Python must get far enough to read the message
-"tests/conftest.py" = ["E402"]  # the environment must be set before the package is imported
-
-[tool.pytest.ini_options]
-pythonpath = ["src"]
-testpaths = ["tests"]
-filterwarnings = ["ignore:Using `httpx` with `starlette.testclient`"]
-addopts = "-q"
 
 [tool.mypy]
 python_version = "3.10"

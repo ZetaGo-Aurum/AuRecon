@@ -16,11 +16,18 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  AURECON_SITE: http://127.0.0.1:8099
-  AURECON_REPO: http://127.0.0.1:8099/repo
-
 jobs:
+  names:
+    name: Nobody uninvited
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - run: python3 scripts/authors.py
+        env:
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          GH_TOKEN: ${{ github.token }}
+
   style:
     name: Style and types
     runs-on: ubuntu-latest
@@ -35,34 +42,12 @@ jobs:
       - run: mypy
       - run: python scripts/lang.py
       - run: node --check src/aurecon/web/static/app.js
-      - run: shellcheck install.sh packaging/*.sh tests/install/*.sh
+      - run: shellcheck install.sh packaging/*.sh .githooks/*
       - run: cargo fmt --check --manifest-path engine/Cargo.toml
       - run: cargo clippy --locked --manifest-path engine/Cargo.toml -- -D warnings
+      - run: cargo test --locked --manifest-path engine/Cargo.toml
       - shell: pwsh
         run: Invoke-ScriptAnalyzer install.ps1 -Settings packaging/PSScriptAnalyzerSettings.psd1 -EnableExit
-
-  tests:
-    name: Tests on ${{ matrix.os }}, Python ${{ matrix.python }}
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { os: ubuntu-latest, python: "3.10" }
-          - { os: ubuntu-latest, python: "3.14" }
-          - { os: windows-latest, python: "3.13" }
-    steps:
-      - uses: actions/checkout@v7
-        with: { persist-credentials: false }
-      - uses: actions/setup-python@v7
-        with: { python-version: "${{ matrix.python }}" }
-      - run: cargo test --release --locked --manifest-path engine/Cargo.toml
-      - run: cargo build --release --locked --manifest-path engine/Cargo.toml
-      # The oldest Python meets the versions the packages carry, the others the newest.
-      - if: matrix.python == '3.10'
-        run: pip install --quiet --require-hashes -r packaging/requirements.txt
-      - run: pip install --quiet -e '.[dev]'
-      - run: pytest -ra
 
   engines:
     name: Engine for ${{ matrix.target }}
@@ -109,136 +94,26 @@ jobs:
         with: { pattern: "engine-*", path: build/engines, merge-multiple: true }
       - run: python packaging/build.py deb termux pacman rpm portable windows wheels
       - run: pipx run twine==7.0.0 check --strict dist/*.whl $(find dist -regex '.*/aurecon-[0-9.]+\.tar\.gz')
-      # One site signed by a key that lives as long as this job, and one without a signature.
+      # What the installs below take their packages from, in place of GitHub: a site signed
+      # by a key that lives as long as this job, one without a signature, and the release.
       - run: |
-          gpg --batch --passphrase '' --quick-gen-key test@example.org rsa4096 sign never
-          python packaging/build.py repos --site "$AURECON_SITE" --sign test@example.org
-          python packaging/build.py repos --site "$AURECON_SITE/unsigned" --public public/unsigned
+          gpg --batch --passphrase '' --quick-gen-key check@example.org rsa4096 sign never
+          python packaging/build.py repos --public site --site "$SITE" --sign check@example.org
+          python packaging/build.py repos --public site/unsigned --site "$SITE/unsigned"
+          mkdir -p site/repo/releases/latest && cp -R dist site/repo/releases/latest/download
+          sed -i "s#https://[^\"]*/releases/download/v[0-9][0-9.]*#$SITE/repo/releases/latest/download#" site/aurecon.json
+        env:
+          SITE: http://127.0.0.1:8099
       - uses: actions/upload-artifact@v7
         with: { name: packages, path: dist, retention-days: 7 }
       - uses: actions/upload-artifact@v7
-        with: { name: test-site, path: public, include-hidden-files: true, retention-days: 7 }
+        with: { name: site, path: site, include-hidden-files: true, retention-days: 7 }
 
-  linux:
-    name: Install on ${{ matrix.image }}
+  installs:
+    name: Install
     needs: packages
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        image:
-          - debian:12
-          - debian:13
-          - ubuntu:22.04
-          - ubuntu:24.04
-          - kalilinux/kali-rolling
-          - archlinux
-          - manjarolinux/base
-          - fedora
-          - opensuse/tumbleweed
-          - alpine
-          - termux/termux-docker:x86_64
-    env:
-      IMAGE: ${{ matrix.image }}
-    steps:
-      - uses: actions/checkout@v7
-        with: { persist-credentials: false }
-      - uses: actions/download-artifact@v8
-        with: { name: packages, path: dist }
-      - uses: actions/download-artifact@v8
-        with: { name: test-site, path: public }
-      - run: tests/install/run.sh "$IMAGE"
-
-  # GitHub is short of Macs: jobs wait for one, and are cancelled after a quarter
-  # of an hour. So one job does everything, and a release does not wait for it.
-  macos:
-    name: macOS
-    needs: packages
-    if: github.event_name != 'workflow_dispatch'
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v7
-        with: { persist-credentials: false }
-      - uses: actions/download-artifact@v8
-        with: { name: packages, path: dist }
-      - uses: actions/download-artifact@v8
-        with: { name: test-site, path: public }
-      - run: |
-          tests/install/serve.sh public dist 8099 "$RUNNER_TEMP" &
-          until curl -fs -o /dev/null "$AURECON_SITE/"; do sleep 1; done
-          sh tests/install/inside.sh "$AURECON_SITE" "$AURECON_REPO" 8765 package
-      - run: sh install.sh --source --user && PATH="$HOME/.local/bin:$PATH" sh tests/install/check.sh && sh install.sh --uninstall
-      # The formula of this commit, pointed at this commit.
-      - run: |
-          git clone --quiet . "$RUNNER_TEMP/tap" && cd "$RUNNER_TEMP/tap"
-          git config user.name test
-          git config user.email test@example.org
-          export COMMIT="$(git rev-parse HEAD)" VERSION="$(sed -n 's/^__version__ = "\(.*\)"/\1/p' src/aurecon/__init__.py)"
-          perl -pi -e 's|^  url .*|  url "file://$ENV{PWD}", using: :git, revision: "$ENV{COMMIT}"\n  version "$ENV{VERSION}"|' Formula/aurecon.rb
-          git checkout --quiet -B main
-          git commit --quiet --all --message test
-          brew tap zetago-aurum/aurecon "$PWD"
-      - run: brew style zetago-aurum/aurecon/aurecon
-      - run: brew install --formula zetago-aurum/aurecon/aurecon
-      - run: brew test zetago-aurum/aurecon/aurecon && sh tests/install/check.sh
-      - uses: actions/setup-python@v7
-        with: { python-version: "3.13" }
-      - run: cargo test --release --locked --manifest-path engine/Cargo.toml && cargo build --release --locked --manifest-path engine/Cargo.toml
-      - run: pip install --quiet -e '.[dev]'
-      - run: pytest -ra
-
-  intel:
-    name: macOS on Intel
-    needs: packages
-    if: github.event_name != 'workflow_dispatch'
-    runs-on: macos-15-intel
-    steps:
-      - uses: actions/checkout@v7
-        with: { persist-credentials: false }
-      - uses: actions/download-artifact@v8
-        with: { name: packages, path: dist }
-      - uses: actions/download-artifact@v8
-        with: { name: test-site, path: public }
-      - run: |
-          tests/install/serve.sh public dist 8099 "$RUNNER_TEMP" &
-          until curl -fs -o /dev/null "$AURECON_SITE/"; do sleep 1; done
-          sh tests/install/inside.sh "$AURECON_SITE" "$AURECON_REPO" 8765 package
-
-  windows:
-    name: Install on Windows (${{ matrix.shell }})
-    needs: packages
-    runs-on: windows-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        shell: [powershell, pwsh]
-    defaults:
-      run:
-        shell: ${{ matrix.shell }}
-    steps:
-      - uses: actions/checkout@v7
-        with: { persist-credentials: false }
-      - uses: actions/download-artifact@v8
-        with: { name: packages, path: dist }
-      - uses: actions/download-artifact@v8
-        with: { name: test-site, path: public }
-      - run: |
-          $ErrorActionPreference = 'Stop'
-          New-Item -ItemType Directory site/repo/releases/latest | Out-Null
-          Copy-Item public/* site -Recurse
-          Copy-Item dist site/repo/releases/latest/download -Recurse
-          Start-Process python -ArgumentList '-m http.server --bind 127.0.0.1 --directory site 8099' -NoNewWindow
-          Start-Sleep 3
-          irm "$env:AURECON_SITE/install.ps1" | iex
-          & "$env:ProgramFiles\Git\bin\bash.exe" tests/install/check.sh 8765
-          if ($LASTEXITCODE) { exit 1 }
-          irm "$env:AURECON_SITE/install.ps1" | iex
-          aurecon --version
-          & ([scriptblock]::Create((irm "$env:AURECON_SITE/install.ps1"))) -Uninstall
-          if (Test-Path "$env:LOCALAPPDATA\Programs\AuRecon") { throw 'still there' }
-          # Scoop's file names the release on GitHub, which is here on this machine.
-          (Get-Content public/aurecon.json -Raw) -replace 'https://[^"]*/releases/download/v[0-9.]+', "$env:AURECON_REPO/releases/latest/download" | Set-Content site/aurecon.json
-          tests/install/scoop.ps1 "$env:AURECON_SITE/aurecon.json"
+    uses: ./.github/workflows/installs.yml
+    with: { packages: true }
 
   source:
     name: Build from source
@@ -247,7 +122,10 @@ jobs:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
       - run: sh install.sh --source --user
-      - run: PATH="$HOME/.local/bin:$PATH" sh tests/install/check.sh
+      - run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          aurecon doctor | grep 'Native engine *[0-9]'
+          aurecon demo --scan | grep '2 critical'
 
   docker:
     name: Container image
@@ -257,5 +135,5 @@ jobs:
         with: { persist-credentials: false }
       - run: docker build --tag aurecon .
       - run: docker run --rm aurecon --version
-      - run: docker run --rm aurecon demo --scan
-      - run: docker run --rm --entrypoint sh --volume "$PWD/tests:/tests:ro" aurecon -c 'aurecon doctor | grep "Native engine *[0-9]"'
+      - run: docker run --rm aurecon doctor | grep 'Native engine *[0-9]'
+      - run: docker run --rm aurecon demo --scan | grep '2 critical'

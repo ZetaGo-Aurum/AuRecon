@@ -574,7 +574,11 @@ def architecture(path: Path) -> str:
 
 
 def apt(folder: Path, packages: dict[str, list[Path]], sign: Signer | None) -> None:
-    """A Debian repository: `packages` says which files each machine sees."""
+    """A Debian repository: `packages` says which files each machine sees.
+
+    Its list `stable` exists only with a signature, the list `unsigned` always: apt no longer
+    updates from a list that had no signature and suddenly has one by a key it does not know.
+    """
     index: dict[str, bytes] = {}
     for arch, files in sorted(packages.items()):
         text = ""
@@ -587,21 +591,22 @@ def apt(folder: Path, packages: dict[str, list[Path]], sign: Signer | None) -> N
             text += read_control(path) + f"Filename: pool/{path.name}\nSize: {len(data)}\nMD5sum: {hashlib.md5(data).hexdigest()}\nSHA256: {hashlib.sha256(data).hexdigest()}\n\n"
         base = f"main/binary-{arch}/Packages"
         index |= {base: text.encode(), base + ".gz": zipped(text.encode()), base + ".xz": xz(text.encode())}
-    dists = folder / "dists/stable"
-    for name, data in index.items():
-        (dists / name).parent.mkdir(parents=True, exist_ok=True)
-        (dists / name).write_bytes(data)
-    lines = [
-        "Origin: AuRecon", "Label: AuRecon", "Suite: stable", "Codename: stable", f"Version: {VERSION}", f"Date: {formatdate(EPOCH, usegmt=True).replace('GMT', 'UTC')}",
-        f"Architectures: {' '.join(sorted(packages))}", "Components: main", f"Description: AuRecon, {SUMMARY}",
-    ]  # fmt: skip
-    for title, make in (("MD5Sum", hashlib.md5), ("SHA256", hashlib.sha256)):
-        lines += [f"{title}:", *(f" {make(data).hexdigest()} {len(data)} {name}" for name, data in index.items())]
-    release = dists / "Release"
-    release.write_text("\n".join([*lines, ""]))
-    if sign:
-        sign(release, "--output", str(dists / "InRelease"), "--clearsign")
-        sign(release, "--output", str(dists / "Release.gpg"), "--armor", "--detach-sign")
+    for suite in ("unsigned", "stable") if sign else ("unsigned",):
+        dists = folder / "dists" / suite
+        for name, data in index.items():
+            (dists / name).parent.mkdir(parents=True, exist_ok=True)
+            (dists / name).write_bytes(data)
+        lines = [
+            "Origin: AuRecon", "Label: AuRecon", f"Suite: {suite}", f"Codename: {suite}", f"Version: {VERSION}", f"Date: {formatdate(EPOCH, usegmt=True).replace('GMT', 'UTC')}",
+            f"Architectures: {' '.join(sorted(packages))}", "Components: main", f"Description: AuRecon, {SUMMARY}",
+        ]  # fmt: skip
+        for title, make in (("MD5Sum", hashlib.md5), ("SHA256", hashlib.sha256)):
+            lines += [f"{title}:", *(f" {make(data).hexdigest()} {len(data)} {name}" for name, data in index.items())]
+        release = dists / "Release"
+        release.write_text("\n".join([*lines, ""]))
+        if sign and suite == "stable":
+            sign(release, "--output", str(dists / "InRelease"), "--clearsign")
+            sign(release, "--output", str(dists / "Release.gpg"), "--armor", "--detach-sign")
 
 
 def arch_repo(folder: Path, files: list[Path], sign: Signer | None) -> None:
@@ -685,17 +690,19 @@ def by_hand(site: str, fingerprint: str) -> dict[str, str]:
         key = "/etc/apt/keyrings/aurecon.gpg"
         trust = ["sudo install -d /etc/apt/keyrings", f"sudo curl -fsSLo {key} {site}/aurecon.gpg"], f"signed-by={key}"
         phone = [f"mkdir -p $PREFIX{key.rpartition('/')[0]} $PREFIX/etc/apt/sources.list.d", f"curl -fsSLo $PREFIX{key} {site}/aurecon.gpg"], f"signed-by=$PREFIX{key}"
+        suite = "stable"
         arch = [f"curl -fsSLO {site}/aurecon.asc", "sudo pacman-key --add aurecon.asc", f"sudo pacman-key --lsign-key {fingerprint}"], "Required DatabaseOptional"
     else:
         trust = [], "trusted=yes"
         phone = ["mkdir -p $PREFIX/etc/apt/sources.list.d"], "trusted=yes"
-        arch = [], "Optional TrustAll"
+        suite = "unsigned"
+        arch = [], "Never"
     steps = {
         "APT": [
-            *trust[0], f'echo "deb [{trust[1]}] {site}/apt stable main" | sudo tee /etc/apt/sources.list.d/aurecon.list', "sudo apt update", "sudo apt install aurecon",
+            *trust[0], f'echo "deb [{trust[1]}] {site}/apt {suite} main" | sudo tee /etc/apt/sources.list.d/aurecon.list', "sudo apt update", "sudo apt install aurecon",
         ],
         "PKG": [
-            *phone[0], f'echo "deb [{phone[1]}] {site}/termux stable main" > $PREFIX/etc/apt/sources.list.d/aurecon.list', "pkg update", "pkg install aurecon",
+            *phone[0], f'echo "deb [{phone[1]}] {site}/termux {suite} main" > $PREFIX/etc/apt/sources.list.d/aurecon.list', "pkg update", "pkg install aurecon",
         ],
         "PACMAN": [
             *arch[0], f"printf '\\n[aurecon]\\nSigLevel = {arch[1]}\\nServer = {site}/arch/$arch\\n' | sudo tee -a /etc/pacman.conf", "sudo pacman -Syu aurecon",

@@ -22,19 +22,30 @@ git clone https://github.com/ZetaGo-Aurum/AuRecon && cd AuRecon
 python -m venv .venv && . .venv/bin/activate
 pip install -e '.[dev]'
 cargo build --release --manifest-path engine/Cargo.toml    # optional: the native engine
-pytest
+aurecon demo --scan                                        # scans the practice shop
 ```
 
 Before you open a pull request:
 
 ```sh
-ruff check . && mypy && pytest
+ruff check . && mypy && aurecon demo --scan
 python scripts/lang.py                                     # are all texts translated?
 cargo fmt --manifest-path engine/Cargo.toml && cargo clippy --manifest-path engine/Cargo.toml
 ```
 
-The tests need no internet. They scan the practice shop of `aurecon demo` on your own machine.
-Please do the same: never test on somebody else's site.
+Try your change on the practice shop of `aurecon demo`, on your own machine, never on somebody
+else's site. It has two critical findings; after your change it should still have them.
+
+## Names in the history
+
+The history of this repository names only people whom its owner has invited. So ask in an issue
+first; the owner then adds your account to `.github/contributors.txt`. For everybody else the checks
+fail, also for bots, and for messages in which an assistant signs as co-author. To hear of that
+before you commit:
+
+```sh
+git config core.hooksPath .githooks
+```
 
 ## Where things are
 
@@ -46,7 +57,7 @@ Please do the same: never test on somebody else's site.
 | `src/aurecon/ui`, `src/aurecon/web` | Interactive screen and web interface |
 | `src/aurecon/lang`, `src/aurecon/guide` | Translations and the guide |
 | `engine/src`, `engine/csrc` | The engine: Rust, and C for what only the kernel can do |
-| `packaging`, `.github` | Packages, installers' tests, releases ([PUBLISHING](docs/PUBLISHING.md)) |
+| `packaging`, `.github` | Packages, checks, releases ([PUBLISHING](docs/PUBLISHING.md)) |
 
 ## Translations
 

@@ -29,7 +29,8 @@ Everything can be done in a browser, also on a phone.
    packages in your name. If it gets lost, every user has to trust a new key by hand.
 
    Without the secret a release still works. The repositories are then unsigned, and the installer
-   says so.
+   says so. You can add the key at any later release: whoever installed before keeps getting updates,
+   and has the signature checked from the next run of `install.sh` on.
 
 4. **Let people report weaknesses in private**: Settings → Advanced Security → Private vulnerability
    reporting → Enable. [SECURITY.md](../SECURITY.md) sends them there.
@@ -64,6 +65,10 @@ systems, and only then publishes those same files:
 If a check fails, nothing is published. Mend it and press the button again. A published version is
 never replaced: raise the number instead.
 
+The release page names github-actions as its author. To have your own name there, save a draft before
+you press the button: Releases → Draft a new release → Tag `v1.1.0` → Save draft. The workflow fills
+it with the packages and the text, and publishes it.
+
 GitHub is often short of Macs, so a release does not wait for them. The checks on macOS run whenever
 a commit arrives: look at the last CI run on `main` before you press the button. If it says that a
 macOS job was *cancelled*, there was no Mac within fifteen minutes; open it and choose Re-run failed
@@ -87,7 +92,8 @@ python packaging/build.py repos --site https://example.org/aurecon --sign "AuRec
 ```
 
 `dist/` then holds the packages and `public/` a folder for any web server. The same source gives
-the same bytes. `tests/install/run.sh IMAGE…` tries both in fresh containers.
+the same bytes. To try the folder, serve it with `python -m http.server` and give the installer its
+address: `AURECON_SITE=http://… sh install.sh`.
 
 ## Into the collections of the systems
 

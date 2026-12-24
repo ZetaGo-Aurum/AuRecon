@@ -1,20 +1,23 @@
 # SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-AuRecon-Gold-1.0
 #
-# Installs the published AuRecon in every way the front page and the README
-# name, from the public addresses, on the systems themselves. The last step of
-# every release; Actions → Installs → Run workflow repeats it at any time.
+# Installs AuRecon on every system the way people do, has it scan its own
+# practice shop, and removes it again. Called with `packages`, it takes what this
+# run has just built. Otherwise it takes what is published: as the last step of
+# every release, and whenever you like with Actions → Installs → Run workflow.
 name: Installs
 
 on:
-  workflow_call:
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      packages: { type: boolean, default: false }
 
 permissions:
   contents: read
 
 env:
-  SITE: https://zetago-aurum.github.io/AuRecon
-  REPO: https://github.com/ZetaGo-Aurum/AuRecon
+  AURECON_SITE: ${{ inputs.packages && 'http://127.0.0.1:8099' || 'https://zetago-aurum.github.io/AuRecon' }}
+  AURECON_REPO: ${{ inputs.packages && 'http://127.0.0.1:8099/repo' || 'https://github.com/ZetaGo-Aurum/AuRecon' }}
 
 jobs:
   ready:
@@ -24,13 +27,14 @@ jobs:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
       # New pages need a moment to reach every corner.
-      - run: |
+      - if: ${{ !inputs.packages }}
+        run: |
           version=$(python3 scripts/version.py)
           for _ in $(seq 60); do
-            [ "$(curl -fsSL "$SITE/version.txt" | head -n 1)" != "$version" ] || exit 0
+            [ "$(curl -fsSL "$AURECON_SITE/version.txt" | head -n 1)" != "$version" ] || exit 0
             sleep 10
           done
-          echo "::error::$SITE does not have $version."
+          echo "::error::$AURECON_SITE does not have $version."
           exit 1
 
   linux:
@@ -55,23 +59,146 @@ jobs:
     env:
       IMAGE: ${{ matrix.image }}
     steps:
+      - if: inputs.packages
+        uses: actions/download-artifact@v8
+        with: { name: site, path: site }
+      - if: inputs.packages
+        run: python3 -m http.server --bind 127.0.0.1 --directory site 8099 > /dev/null 2>&1 &
+      - run: |
+          cat > inside.sh <<'EOF'
+          export AURECON_SITE="$1" AURECON_REPO="$2" DEBIAN_FRONTEND=noninteractive TERM=xterm-256color
+          if [ -n "${PREFIX:-}" ]; then # Termux
+            yes | pkg update || true
+            yes | pkg install curl
+            again='pkg uninstall -y aurecon && pkg install -y AuRecon'
+          elif command -v apt-get; then
+            apt-get update -qq && apt-get install -y -qq curl ca-certificates
+            again='apt-get remove -y aurecon && apt-get install -y AuRecon'
+          elif command -v pacman; then again='pacman -R --noconfirm aurecon && pacman -S --noconfirm AuRecon'
+          elif command -v dnf; then again='dnf remove -y aurecon && dnf install -y AuRecon'
+          elif command -v zypper; then again='zypper --non-interactive remove aurecon && zypper --non-interactive install AuRecon'
+          else apk add curl python3 && again=true # no package there, install.sh takes the archive
+          fi
+
+          try() { # with the installer, then by hand with the system's own package manager
+            curl -fsSL "$AURECON_SITE/install.sh" | sh
+            sh -c "$again"
+            aurecon --version
+            aurecon doctor | grep 'Native engine *[0-9]'
+            aurecon demo --scan | grep '2 critical'
+            curl -fsSL "$AURECON_SITE/install.sh" | sh -s -- --uninstall
+            hash -r
+            if command -v aurecon; then exit 1; fi
+          }
+          try
+          # The packages of this run come with a signature and, in a second place, without.
+          if curl -fsSL -o /dev/null "$AURECON_SITE/unsigned/version.txt"; then
+            AURECON_SITE=$AURECON_SITE/unsigned
+            try
+          fi
+          EOF
+          inside() { docker run --rm --network host --volume "$PWD/inside.sh:/inside.sh:ro" "$IMAGE" sh -eux /inside.sh "$AURECON_SITE" "$AURECON_REPO"; }
+          inside || { sleep 30; inside; } # the servers of a system can have a bad moment
+
+  # GitHub is short of Macs: a job waits for one, and is cancelled after a quarter
+  # of an hour. The checks before a release do not wait for that.
+  macos:
+    name: ${{ matrix.system }}
+    needs: ready
+    if: ${{ !inputs.packages || github.event_name != 'workflow_dispatch' }}
+    runs-on: ${{ matrix.system }}
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [macos-latest, macos-15-intel]
+    steps:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
-      - run: tests/install/run.sh "$IMAGE"
+      - if: inputs.packages
+        uses: actions/download-artifact@v8
+        with: { name: site, path: site }
+      - if: inputs.packages
+        run: python3 -m http.server --bind 127.0.0.1 --directory site 8099 > /dev/null 2>&1 &
+      - run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          curl -fsSL "$AURECON_SITE/install.sh" | sh
+          aurecon --version
+          aurecon doctor | grep 'Native engine *[0-9]'
+          aurecon demo --scan | grep '2 critical'
+          curl -fsSL "$AURECON_SITE/install.sh" | sh -s -- --uninstall
+      - if: matrix.system == 'macos-latest'
+        run: |
+          if [ -d site ]; then # the formula of this commit, pointed at this commit
+            git clone --quiet . "$RUNNER_TEMP/tap" && cd "$RUNNER_TEMP/tap"
+            git config user.name check
+            git config user.email check@example.org
+            export COMMIT="$(git rev-parse HEAD)" VERSION="$(python3 scripts/version.py)"
+            perl -pi -e 's|^  url .*|  url "file://$ENV{PWD}", using: :git, revision: "$ENV{COMMIT}"\n  version "$ENV{VERSION}"|' Formula/aurecon.rb
+            git checkout --quiet -B main
+            git commit --quiet --all --message check
+            AURECON_REPO=$PWD
+          fi
+          brew tap zetago-aurum/aurecon "$AURECON_REPO"
+          brew style zetago-aurum/aurecon/aurecon
+          brew install aurecon
+          brew test aurecon
+          aurecon demo --scan | grep '2 critical'
+          brew uninstall aurecon
+
+  windows:
+    name: Windows (${{ matrix.shell }})
+    needs: ready
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shell: [powershell, pwsh]
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+    steps:
+      - if: inputs.packages
+        uses: actions/download-artifact@v8
+        with: { name: site, path: site }
+      - run: |
+          $ErrorActionPreference = 'Stop'
+          if (Test-Path site) {
+            Start-Process python -ArgumentList '-m http.server --bind 127.0.0.1 --directory site 8099' -NoNewWindow
+            Start-Sleep 3
+          }
+          function Test-AuRecon {
+            aurecon --version
+            if (-not (aurecon doctor | Select-String 'Native engine *[0-9]')) { throw 'no engine' }
+            if (-not (aurecon demo --scan | Select-String '2 critical')) { throw 'the scan found too little' }
+          }
+          irm "$env:AURECON_SITE/install.ps1" | iex
+          Test-AuRecon
+          irm "$env:AURECON_SITE/install.ps1" | iex # an update
+          aurecon --version
+          & ([scriptblock]::Create((irm "$env:AURECON_SITE/install.ps1"))) -Uninstall
+          if (Test-Path "$env:LOCALAPPDATA\Programs\AuRecon") { throw 'still there' }
+
+          irm https://get.scoop.sh | iex
+          $env:Path = "$env:USERPROFILE\scoop\shims;$env:Path"
+          scoop install "$env:AURECON_SITE/aurecon.json"
+          if ((Get-Command aurecon).Source -notlike "$env:USERPROFILE\scoop\*") { throw 'Scoop did not install it' }
+          Test-AuRecon
+          scoop uninstall aurecon
+          if (Get-Command aurecon -ErrorAction SilentlyContinue) { throw 'still there' }
 
   pipx:
     name: pipx
     needs: ready
+    if: ${{ !inputs.packages }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-        with: { persist-credentials: false }
-      - run: pipx install "git+$REPO"
-      - run: ENGINE=none sh tests/install/check.sh
+      - run: pipx install "git+$AURECON_REPO"
+      - run: aurecon --version && aurecon demo --scan | grep '2 critical'
 
   docker:
     name: Docker
     needs: ready
+    if: ${{ !inputs.packages }}
     runs-on: ubuntu-latest
     steps:
       - run: |
@@ -82,32 +209,4 @@ jobs:
             exit 0
           fi
           docker run --rm ghcr.io/zetago-aurum/aurecon --version
-          docker run --rm ghcr.io/zetago-aurum/aurecon demo --scan
-
-  macos:
-    name: macOS
-    needs: ready
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v7
-        with: { persist-credentials: false }
-      - run: brew tap zetago-aurum/aurecon "$REPO" && brew install aurecon
-      - run: brew test aurecon && sh tests/install/check.sh && brew uninstall aurecon
-      - run: sh tests/install/inside.sh "$SITE" "$REPO" 8765 package
-
-  windows:
-    name: Windows
-    needs: ready
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v7
-        with: { persist-credentials: false }
-      - shell: powershell
-        run: |
-          $ErrorActionPreference = 'Stop'
-          irm "$env:SITE/install.ps1" | iex
-          & "$env:ProgramFiles\Git\bin\bash.exe" tests/install/check.sh 8765
-          if ($LASTEXITCODE) { exit 1 }
-          & ([scriptblock]::Create((irm "$env:SITE/install.ps1"))) -Uninstall
-      - shell: pwsh
-        run: tests/install/scoop.ps1 "$env:SITE/aurecon.json"
+          docker run --rm ghcr.io/zetago-aurum/aurecon demo --scan | grep '2 critical'

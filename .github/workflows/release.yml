@@ -31,7 +31,8 @@ jobs:
           stop() { echo "::error::$1"; exit 1; }
           version=$(python3 scripts/version.py) || stop "The files do not agree on the version: python scripts/version.py"
           [ "$GITHUB_REF" = refs/heads/main ] || stop "Releases are made from main."
-          ! gh release view "v$version" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 || stop "$version is out already. Raise the version first: python scripts/version.py NEW"
+          [ "$(gh release view "v$version" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2> /dev/null)" != false ] ||
+            stop "$version is out already. Raise the version first: python scripts/version.py NEW"
           grep -q "^## $version " CHANGELOG.md || stop "CHANGELOG.md says nothing about $version."
           echo "version=$version" >> "$GITHUB_OUTPUT"
         env:
@@ -57,7 +58,15 @@ jobs:
         with: { name: packages, path: dist }
       # The part of CHANGELOG.md about this version.
       - run: awk -v v="$VERSION" '/^## / { on = $2 == v; next } on' CHANGELOG.md > notes.md
-      - run: gh release create "v$VERSION" dist/* --target "$GITHUB_SHA" --title "AuRecon $VERSION" --notes-file notes.md
+      # A draft that the owner has saved keeps the owner's name on the release.
+      - run: |
+          set -- "v$VERSION" --target "$GITHUB_SHA" --title "AuRecon $VERSION" --notes-file notes.md
+          if [ "$(gh release view "v$VERSION" --json isDraft --jq .isDraft 2> /dev/null)" = true ]; then
+            gh release upload "v$VERSION" dist/* --clobber
+            gh release edit "$@" --draft=false --latest
+          else
+            gh release create "$@" dist/*
+          fi
         env:
           GH_TOKEN: ${{ github.token }}
 

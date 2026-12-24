@@ -133,7 +133,7 @@ disalin dari proyek-proyek itu; pustaka dan data yang dipakai tercantum di [NOTI
 ```sh
 git clone https://github.com/ZetaGo-Aurum/AuRecon && cd AuRecon
 cargo build --release --manifest-path engine/Cargo.toml   # opsional, mesin native
-pip install -e '.[dev]' && pytest
+pip install -e . && aurecon demo --scan
 ```
 
 Lihat [CONTRIBUTING.md](CONTRIBUTING.md) dan, untuk rilis dan sumber paket,

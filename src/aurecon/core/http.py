@@ -35,7 +35,7 @@ if TYPE_CHECKING:
     from aurecon.core.scope import Scope
 
 # Every pattern here and elsewhere has short, bounded repeats: a page must not be able
-# to keep the program busy (tests/test_patterns.py tries).
+# to keep the program busy.
 _TITLE = re.compile(r"<title[^<>]{0,300}>", re.IGNORECASE)
 _TITLE_END = re.compile(r"</title", re.IGNORECASE)
 _CHARSET = re.compile(rb"""charset=["']?([\w-]{1,40})""", re.IGNORECASE)

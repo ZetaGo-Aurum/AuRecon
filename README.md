@@ -130,7 +130,7 @@ use are listed in [NOTICE.md](NOTICE.md).
 ```sh
 git clone https://github.com/ZetaGo-Aurum/AuRecon && cd AuRecon
 cargo build --release --manifest-path engine/Cargo.toml   # optional, the native engine
-pip install -e '.[dev]' && pytest
+pip install -e . && aurecon demo --scan
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and, for releases and package sources,

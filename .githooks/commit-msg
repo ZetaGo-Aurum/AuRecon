@@ -1,0 +1,6 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-AuRecon-Gold-1.0
+#
+# Refuses a commit in the name of somebody who is not in .github/contributors.txt.
+# Once in every clone: git config core.hooksPath .githooks
+exec "$(command -v python3 || command -v python)" scripts/authors.py message "$1"
