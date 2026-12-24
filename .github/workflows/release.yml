@@ -145,7 +145,7 @@ jobs:
 
   pypi:
     name: PyPI
-    needs: installs
+    needs: release # and not the installs: GitHub does not always have a Mac for them
     runs-on: ubuntu-latest
     permissions:
       actions: write

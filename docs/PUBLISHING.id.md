@@ -96,7 +96,8 @@ Re-run failed jobs.
 
 Langkah terakhir, **Installs**, lalu mendatangi alamat publiknya seperti orang lain dan memasang
 AuRecon lewat apt, pkg, pacman, dnf, zypper, Homebrew, Scoop, pipx, Docker, dan kedua skrip. **Actions
-→ Installs → Run workflow** mengulanginya kapan saja, misalnya saat ada yang melaporkan masalah.
+→ Installs → Run workflow** mengulanginya kapan saja, misalnya saat ada yang melaporkan masalah. Kalau
+alurnya merah hanya karena sebuah Mac *cancelled* di langkah ini, rilisnya tetap sudah terbit.
 
 ## Secara manual
 

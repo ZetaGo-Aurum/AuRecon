@@ -94,6 +94,7 @@ jobs.
 The last step, **Installs**, then goes to the public addresses like anybody else and installs AuRecon
 with apt, pkg, pacman, dnf, zypper, Homebrew, Scoop, pipx, Docker and the two scripts. **Actions →
 Installs → Run workflow** repeats that whenever you like, for example when somebody reports trouble.
+If the run is red only because a Mac was *cancelled* in this step, the release is out all the same.
 
 ## By hand
 
