@@ -58,7 +58,7 @@ systems, and only then publishes those same files:
 | GitHub release with tag `v1.1.0` | `install.sh`, `install.ps1`, by hand; `SHA256SUMS` lies beside it |
 | Pages: `apt/`, `termux/`, `arch/`, `rpm/` | `apt install aurecon`, `pkg install aurecon`, `pacman -S aurecon`, `dnf install aurecon` |
 | Pages: `aurecon.json` | `scoop install …/aurecon.json` |
-| `Formula/aurecon.rb` on `main` | `brew install aurecon` |
+| `Formula/aurecon.rb` on `main` | `brew install zetago-aurum/aurecon/aurecon` |
 | `ghcr.io/zetago-aurum/aurecon` | `docker run`, for x86-64 and ARM |
 | PyPI, if you want it | `pipx install aurecon` |
 

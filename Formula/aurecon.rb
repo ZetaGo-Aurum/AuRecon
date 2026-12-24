@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-AuRecon-Gold-1.0
 #
 #   brew tap zetago-aurum/aurecon https://github.com/ZetaGo-Aurum/AuRecon
-#   brew install aurecon
+#   brew install zetago-aurum/aurecon/aurecon
 class Aurecon < Formula
   desc "Deep reconnaissance for web, network, WiFi, phone and people"
   homepage "https://github.com/ZetaGo-Aurum/AuRecon"

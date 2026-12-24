@@ -60,7 +60,7 @@ memasangnya di selusin sistem, dan baru kemudian menerbitkan berkas yang sama:
 | Rilis GitHub dengan tag `v1.1.0` | `install.sh`, `install.ps1`, atau manual; `SHA256SUMS` ada di sebelahnya |
 | Pages: `apt/`, `termux/`, `arch/`, `rpm/` | `apt install aurecon`, `pkg install aurecon`, `pacman -S aurecon`, `dnf install aurecon` |
 | Pages: `aurecon.json` | `scoop install …/aurecon.json` |
-| `Formula/aurecon.rb` di `main` | `brew install aurecon` |
+| `Formula/aurecon.rb` di `main` | `brew install zetago-aurum/aurecon/aurecon` |
 | `ghcr.io/zetago-aurum/aurecon` | `docker run`, untuk x86-64 dan ARM |
 | PyPI, kalau mau | `pipx install aurecon` |
 

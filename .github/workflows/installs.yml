@@ -144,8 +144,9 @@ jobs:
           fi
           brew tap zetago-aurum/aurecon "$AURECON_REPO"
           brew style zetago-aurum/aurecon/aurecon
-          brew install aurecon
+          brew install zetago-aurum/aurecon/aurecon
           brew test aurecon
+          brew upgrade aurecon
           aurecon demo --scan | grep '2 critical'
           brew uninstall aurecon
 

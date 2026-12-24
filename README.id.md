@@ -37,7 +37,7 @@ lainnya:
 | Android (Termux) | `pkg install aurecon` |
 | Arch, Manjaro, EndeavourOS | `sudo pacman -S aurecon` |
 | Fedora, openSUSE | `sudo dnf install aurecon`, `sudo zypper install aurecon` |
-| macOS | `brew tap zetago-aurum/aurecon https://github.com/ZetaGo-Aurum/AuRecon && brew install aurecon` |
+| macOS | `brew tap zetago-aurum/aurecon https://github.com/ZetaGo-Aurum/AuRecon && brew install zetago-aurum/aurecon/aurecon` |
 | Windows | `scoop install https://zetago-aurum.github.io/AuRecon/aurecon.json` |
 | Docker | `docker run -it --rm ghcr.io/zetago-aurum/aurecon` |
 | Python 3.10 atau lebih baru | `pipx install git+https://github.com/ZetaGo-Aurum/AuRecon` |
