@@ -89,7 +89,7 @@ def problems(code: str, words: dict[str, str], wanted: dict[str, str]) -> list[s
         plain = FORMS.sub("", there)
         if sorted(HOLES.findall(en)) != sorted(HOLES.findall(plain)) or {*FORMS.findall(there)} - {*HOLES.findall(en)} or HOLES.sub("", plain).count("{"):
             out.append(f"placeholders differ: {en!r} -> {there!r}")
-        if en[-1:].isspace() != (there[-1:].isspace() or there[-1:] in "：。"):  # Chinese and Japanese need no space
+        if en[-1:].isspace() != there[-1:].isspace() and not (en[-1:].isspace() and there[-1:] in "：。"):  # these need no space
             out.append(f"spaces at the ends differ: {en!r} -> {there!r}")
     return out
 
