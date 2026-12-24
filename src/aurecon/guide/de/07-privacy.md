@@ -25,7 +25,7 @@ AuRecon hilft Ihnen, auf der richtigen Seite zu bleiben:
   nicht auch täte.
 - Alles darüber hinaus fragt vorher und schreibt Ihre Antwort mit Datum in
   `permissions.jsonl`, neben dem Verlauf.
-- Es nennt sich in jeder Anfrage beim Namen (`AuRecon/1.0.0`), beachtet beim Crawlen die
+- Es nennt sich in jeder Anfrage beim Namen (`AuRecon/1.0.1`), beachtet beim Crawlen die
   robots.txt und wird langsamer, wenn eine Website Mühe hat.
 - Es schaut und berichtet. Es bricht nicht ein: kein Raten von Passwörtern, keine Exploits,
   kein Stören von WLANs, kein Umgehen von Schutz.

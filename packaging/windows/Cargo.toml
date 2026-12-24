@@ -1,6 +1,6 @@
 [package]
 name = "aurecon"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2021"
 description = "aurecon.exe: starts the Python next to it"
 license = "GPL-3.0-or-later OR LicenseRef-AuRecon-Gold-1.0"

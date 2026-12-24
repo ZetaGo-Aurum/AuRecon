@@ -21,6 +21,8 @@ PLACES = {
     "packaging/windows/Cargo.lock": r'^version = "([^"]+)"$',
     "Formula/aurecon.rb": r'tag: "v([^"]+)"$',
     "packaging/aur/PKGBUILD": r"^pkgver=(\S+)$",
+    "docs/PUBLISHING.md": r"^\[Version\] - (\S+)$",
+    **{str(p.relative_to(ROOT)): r"`AuRecon/(\d[^`]*)`" for p in sorted(ROOT.glob("src/aurecon/guide/*/07-privacy.md"))},
 }
 
 

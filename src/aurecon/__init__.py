@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-AuRecon-Gold-1.0
 """AuRecon: reconnaissance refined to gold."""
 
-__version__ = "1.0.0"
+__version__ = "1.0.1"
 
 NAME = "AuRecon"
 REPO = "https://github.com/ZetaGo-Aurum/AuRecon"

@@ -132,7 +132,7 @@ Untuk AUR:
 git clone ssh://aur@aur.archlinux.org/aurecon.git && cd aurecon
 cp ../AuRecon/packaging/aur/PKGBUILD .
 makepkg --printsrcinfo > .SRCINFO
-git add PKGBUILD .SRCINFO && git commit -m "aurecon 1.0.0" && git push
+git add PKGBUILD .SRCINFO && git commit -m "aurecon 1.1.0" && git push
 ```
 
 Untuk Kali, teks yang siap ditempel ada di [versi Inggrisnya](PUBLISHING.md#into-the-collections-of-the-systems),

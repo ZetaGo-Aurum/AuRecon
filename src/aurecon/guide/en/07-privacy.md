@@ -23,7 +23,7 @@ AuRecon helps you to stay inside the line:
 - `passive` and `quick` do nothing an ordinary visitor or a DNS query would not do.
 - Everything beyond asks first and writes your answer with the date to
   `permissions.jsonl`, next to the history.
-- It names itself in every request (`AuRecon/1.0.0`), follows robots.txt while crawling
+- It names itself in every request (`AuRecon/1.0.1`), follows robots.txt while crawling
   and slows down when a site is struggling.
 - It looks and reports. It does not break in: no password guessing, no exploits, no
   disturbing of WiFi, no getting around protection.

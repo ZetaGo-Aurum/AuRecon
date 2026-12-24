@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.0.1 (2026-12-24)
+
+One command now installs AuRecon on a system that was set up a minute ago.
+
+- Ubuntu, Debian, Kali, Mint, Raspberry Pi OS and Alpine get the command with `wget`, because a
+  new Ubuntu or Debian has no `curl`.
+- The installer asks nothing but your password. It waits while the system is busy with its own
+  updates, tries again when a server does not answer, leaves changed settings as they are, takes
+  another Termux server when one lacks the packages, and brings an old Termux up to date.
+- Where there is no Python from 3.10 on, as on a new Mac or Ubuntu 20.04, it fetches one for
+  AuRecon alone. On Alpine it installs the system's own.
+
 ## 1.0.0 (2026-12-24)
 
 First release.

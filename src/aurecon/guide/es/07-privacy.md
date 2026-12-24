@@ -24,7 +24,7 @@ AuRecon le ayuda a no cruzar la línea:
 - `passive` y `quick` no hacen nada que no haría un visitante corriente o una consulta DNS.
 - Todo lo demás pregunta antes y anota su respuesta con la fecha en `permissions.jsonl`,
   junto al historial.
-- Dice su nombre en cada petición (`AuRecon/1.0.0`), respeta robots.txt al rastrear y frena
+- Dice su nombre en cada petición (`AuRecon/1.0.1`), respeta robots.txt al rastrear y frena
   cuando un sitio sufre.
 - Mira e informa. No entra por la fuerza: no adivina contraseñas, no usa exploits, no
   perturba el WiFi ni esquiva protecciones.

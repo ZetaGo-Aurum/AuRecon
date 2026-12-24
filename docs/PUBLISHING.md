@@ -129,7 +129,7 @@ For the AUR:
 git clone ssh://aur@aur.archlinux.org/aurecon.git && cd aurecon
 cp ../AuRecon/packaging/aur/PKGBUILD .
 makepkg --printsrcinfo > .SRCINFO
-git add PKGBUILD .SRCINFO && git commit -m "aurecon 1.0.0" && git push
+git add PKGBUILD .SRCINFO && git commit -m "aurecon 1.1.0" && git push
 ```
 
 For Kali, at bugs.kali.org → Report issue → category *New Tool Requests*, reproducibility *N/A*,
@@ -138,7 +138,7 @@ phone and people*:
 
 ```text
 [Name] - AuRecon
-[Version] - 1.0.0
+[Version] - 1.0.1
 [Homepage] - https://github.com/ZetaGo-Aurum/AuRecon
 [Download] - https://github.com/ZetaGo-Aurum/AuRecon/releases
 [Author] - Aleocrophic

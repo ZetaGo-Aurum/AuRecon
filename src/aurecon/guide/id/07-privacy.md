@@ -26,7 +26,7 @@ AuRecon membantu Anda tetap di dalam batas:
   atau permintaan DNS.
 - Selebihnya selalu bertanya dulu, lalu mencatat jawaban Anda beserta tanggalnya di
   `permissions.jsonl`, di sebelah riwayat.
-- Ia menyebut namanya di tiap permintaan (`AuRecon/1.0.0`), mematuhi robots.txt saat
+- Ia menyebut namanya di tiap permintaan (`AuRecon/1.0.1`), mematuhi robots.txt saat
   crawling, dan melambat ketika situs kewalahan.
 - Ia melihat dan melaporkan. Ia tidak membobol: tidak menebak kata sandi, tidak menjalankan
   exploit, tidak mengganggu WiFi, tidak mengakali perlindungan.

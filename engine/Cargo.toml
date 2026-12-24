@@ -1,6 +1,6 @@
 [package]
 name = "aurecon-engine"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2021"
 rust-version = "1.85"
 description = "Native engine of AuRecon: fast port, DNS and HTTP reconnaissance plus a small C layer for OS networking"

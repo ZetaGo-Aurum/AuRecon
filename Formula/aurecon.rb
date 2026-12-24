@@ -5,7 +5,7 @@
 class Aurecon < Formula
   desc "Deep reconnaissance for web, network, WiFi, phone and people"
   homepage "https://github.com/ZetaGo-Aurum/AuRecon"
-  url "https://github.com/ZetaGo-Aurum/AuRecon.git", tag: "v1.0.0"
+  url "https://github.com/ZetaGo-Aurum/AuRecon.git", tag: "v1.0.1"
   license any_of: ["GPL-3.0-or-later", :cannot_represent]
   head "https://github.com/ZetaGo-Aurum/AuRecon.git", branch: "main"
 

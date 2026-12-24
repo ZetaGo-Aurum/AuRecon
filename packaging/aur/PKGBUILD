@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-AuRecon-Gold-1.0
 # Maintainer: Aleocrophic <185160235+ZetaGo-Aurum@users.noreply.github.com>
 pkgname=aurecon
-pkgver=1.0.0
+pkgver=1.0.1
 pkgrel=1
 pkgdesc='Deep reconnaissance for web, network, WiFi, phone and people'
 arch=(x86_64 aarch64 armv7h)
