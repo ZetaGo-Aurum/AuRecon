@@ -124,11 +124,13 @@ debian() {
         folder
         return
     fi
-    $sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y aurecon
+    set -- $sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y aurecon
+    "$@" || { $sudo apt-get update && "$@"; } # old lists name packages that are gone
 }
 
 termux() {
     with_apt termux "$PREFIX"
+    pkg update || true # by itself, pkg does not notice a new list
     # Python recommends a compiler and a window toolkit there: 120 MB that nobody needs for this.
     pkg install -y --no-install-recommends aurecon
 }

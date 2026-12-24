@@ -38,12 +38,13 @@ jobs:
           exit 1
 
   linux:
-    name: ${{ matrix.image }}
+    name: ${{ matrix.image }}${{ matrix.machine != 'ubuntu-latest' && ' on ARM' || '' }}
     needs: ready
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.machine }}
     strategy:
       fail-fast: false
       matrix:
+        machine: [ubuntu-latest]
         image:
           - debian:12
           - debian:13
@@ -56,6 +57,9 @@ jobs:
           - opensuse/tumbleweed
           - alpine
           - termux/termux-docker:x86_64
+        include: # what is in a phone and in a Raspberry Pi
+          - { machine: ubuntu-24.04-arm, image: "termux/termux-docker:aarch64" }
+          - { machine: ubuntu-24.04-arm, image: "debian:13" }
     env:
       IMAGE: ${{ matrix.image }}
     steps:
@@ -131,7 +135,8 @@ jobs:
           aurecon demo --scan | grep '2 critical'
           curl -fsSL "$AURECON_SITE/install.sh" | sh -s -- --uninstall
       - if: matrix.system == 'macos-latest'
-        run: |
+        run: &homebrew |
+          command -v brew || eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
           if [ -d site ]; then # the formula of this commit, pointed at this commit
             git clone --quiet . "$RUNNER_TEMP/tap" && cd "$RUNNER_TEMP/tap"
             git config user.name check
@@ -149,6 +154,18 @@ jobs:
           brew upgrade aurecon
           aurecon demo --scan | grep '2 critical'
           brew uninstall aurecon
+
+  # Homebrew works on Linux too, and there is always a machine for that.
+  homebrew:
+    name: Homebrew
+    needs: ready
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - if: inputs.packages
+        run: mkdir site
+      - run: *homebrew
 
   windows:
     name: Windows (${{ matrix.shell }})
