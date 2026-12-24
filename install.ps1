@@ -12,6 +12,8 @@ Python is part of it. Run the same line again to update.
 To remove AuRecon (settings and history stay), save the script and run:
 
     powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall
+
+$env:AURECON_LANG = 'id' gives these messages in Indonesian.
 #>
 param([switch]$Uninstall)
 
@@ -24,7 +26,7 @@ param([switch]$Uninstall)
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
     $repo = if ($env:AURECON_REPO) { $env:AURECON_REPO } else { 'https://github.com/ZetaGo-Aurum/AuRecon' }
     $app = Join-Path $env:LOCALAPPDATA 'Programs\AuRecon'
-    $indonesian = (Get-UICulture).TwoLetterISOLanguageName -eq 'id'
+    $indonesian = $env:AURECON_LANG -like 'id*'
 
     function Text([string]$English, [string]$Local) { if ($indonesian) { $Local } else { $English } }
 

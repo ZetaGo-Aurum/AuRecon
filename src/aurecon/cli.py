@@ -447,7 +447,7 @@ def serve(host: str, port: int | None, names: tuple[str, ...], browse: bool) -> 
 
 
 @cli.command(cls=Command, short_help=tr("Practice site full of mistakes, on this machine"), help=tr("Starts 'Toko Emas', a small shop that does everything wrong, on 127.0.0.1 only. Scan it to learn AuRecon without bothering anybody."))
-@click.option("--port", type=click.IntRange(0, 65535), default=7980, show_default=True)
+@click.option("--port", type=click.IntRange(0, 65535), default=7980, show_default=True, help=tr("Port, 0 = any free one"))
 @click.option("--scan", "now", is_flag=True, help=tr("Scan it right away and stop"))
 @click.option("-p", "--profile", metavar="DEPTH", help=tr("Depth of that scan"))
 @click.option("-o", "--output", multiple=True, metavar="FILE", help=tr("Report of that scan (repeatable)"))

@@ -100,7 +100,8 @@ brew install aurecon</pre></div>
 
 <h2><span lang="en">More</span><span lang="id">Selengkapnya</span></h2>
 <p><a href="@HOME@"><span lang="en">Source code and guide</span><span lang="id">Kode sumber dan panduan</span></a> · <a href="@HOME@/blob/main/LICENSE">GPL-3.0</a> <span lang="en">or</span><span lang="id">atau</span> <a href="@HOME@/blob/main/LICENSE-GOLD.md">AuRecon Gold License</a></p>
-<p class="muted"><span lang="en">Only for systems you own or may test.</span><span lang="id">Hanya untuk sistem milik Anda atau yang boleh Anda uji.</span></p>
+<p class="muted"><span lang="en">In 12 languages: English, العربية, Deutsch, Español, Français, हिन्दी, Bahasa Indonesia, 日本語, 한국어, Português, Русский, 中文.</span><span lang="id">Dalam 12 bahasa: English, العربية, Deutsch, Español, Français, हिन्दी, Bahasa Indonesia, 日本語, 한국어, Português, Русский, 中文.</span></p>
+<p class="muted"><span lang="en">Only for systems you own or may test. Which law says so where you live: <a href="@HOME@/blob/main/docs/LAWS.md">laws of 102 countries</a>.</span><span lang="id">Hanya untuk sistem milik Anda atau yang boleh Anda uji. Hukum yang mengaturnya di negara Anda: <a href="@HOME@/blob/main/docs/LAWS.md">undang-undang 102 negara</a>.</span></p>
 </main>
 <script>
 const id = () => document.documentElement.lang === "id";
@@ -121,7 +122,7 @@ for (const box of document.querySelectorAll(".box")) {
 }
 button.hidden = false;
 button.addEventListener("click", () => speak(id() ? "en" : "id"));
-speak(/^(id|in)\b/.test(navigator.language) ? "id" : "en");
+speak("en");
 const a = navigator.userAgent;
 const here = /Android/.test(a) ? "termux" : /Windows/.test(a) ? "windows" : /Mac/.test(a) ? "macos" : /Fedora/.test(a) ? "fedora" : /Arch|Manjaro/.test(a) ? "arch" : "debian";
 document.getElementById(here).open = true;

@@ -226,7 +226,7 @@ class Home(Screen[None]):
             hint.update(Text(str(e)))
             hint.add_class("-wrong")
             return
-        note = f"{TARGETS[plan.target.kind]} · {len(plan.modules())} {tr('modules')}"
+        note = f"{TARGETS[plan.target.kind]} · {tr('{count} modules', count=len(plan.modules()))}"
         if plan.needs_permission:
             note += " · " + tr("will ask for your permission")
         hint.update(Text(note))
@@ -472,7 +472,7 @@ class ScanScreen(Screen[None]):
                         yield DataTable(id="assets", cursor_type="row")
                     with TabPane(tr("Modules"), id="work"):
                         yield Modules("modules-tab")
-                    with TabPane("Log", id="journal"):
+                    with TabPane(tr("Log"), id="journal"):
                         yield RichLog(id="log", wrap=True, max_lines=5000)
                 with VerticalScroll(id="detail", can_focus=False):
                     yield Static(id="facts")

@@ -342,7 +342,7 @@
       else if (s.points !== null) tile.replaceChildren(h("small", {}, `${s.points}/100`), h("b", { class: s.grade.length > 1 ? "long" : "" }, s.grade), h("small", {}, tr("score")));
       else tile.replaceChildren(h("small", {}, "79"), h("b", {}, "Au"), h("small", {}, "196.97"));
       title.textContent = s.target;
-      meta.replaceChildren(s.kind_name, " ", s.karat ? h("span", { class: "stamp" }, `${s.karat}K`) : "", `${s.depth} · ${s.started} · ${s.elapsed} · ${s.status_name}`);
+      meta.replaceChildren(s.kind_name, " ", s.karat ? h("span", { class: "stamp" }, `${s.karat}K`) : "", s.depth, " · ", h("bdi", { dir: "ltr" }, s.started), " · ", h("bdi", { dir: "ltr" }, s.elapsed), " · ", s.status_name);
       levels.replaceChildren(...s.levels.map((l) => h("button", { class: l.name, "data-count": String(l.count), onclick: () => { level = l.name; go("findings"); drawFindings(true); } }, sign(l.name), h("b", {}, count(l.count)), l.label)));
       kinds.replaceChildren(...s.counts.filter((k) => !["domain", "host"].includes(k.kind)).map((k) => h("button", { class: "plain", onclick: () => { go("assets"); kindChoice.value = k.kind; drawAssets(true); } }, h("b", {}, count(k.count)), " ", k.name)));
       if (!offline) actions.replaceChildren(...(s.running
@@ -512,7 +512,7 @@
       const d = await api(`detect?${new URLSearchParams({ target: text, profile: depth })}`);
       if (target.value.trim() !== text) return;
       hint.classList.toggle("wrong", Boolean(d.error));
-      hint.textContent = d.error || `${d.kind} · ${d.modules} ${tr("modules")}${d.asks ? " · " + tr("will ask for your permission") : ""}`;
+      hint.textContent = d.error || `${d.kind} · ${tr("{count} modules", { count: d.modules })}${d.asks ? " · " + tr("will ask for your permission") : ""}`;
     });
     const extra = {};
     const field = (name, text, place, area) => { extra[name] = h(area ? "textarea" : "input", { placeholder: place, rows: area ? "2" : undefined, spellcheck: "false" }); return h("label", {}, text, extra[name]); };
@@ -589,7 +589,7 @@
 
   async function lawsPage() {
     const list = h("div", {}), about = h("p", { class: "muted" });
-    const search = h("input", { type: "search", dir: "auto", placeholder: tr("Country, continent, topic or any word"), "aria-label": tr("Country, continent, topic or any word"), oninput: later(() => draw(), 200) });
+    const search = h("input", { type: "search", placeholder: tr("Country, continent, topic or any word"), "aria-label": tr("Country, continent, topic or any word"), oninput: later(() => draw(), 200) });
     const one = (x) => h("div", {},
       h("p", {}, link(x.url, x.name)), x.other && h("p", { class: "muted" }, h("bdi", {}, x.other)),
       h("p", { class: "refs" }, x.refs.map(([topic, ref]) => h("span", {}, h("b", {}, topic), ref && [" ", h("bdi", {}, ref)]))), x.note && h("p", { class: "refs" }, x.note));

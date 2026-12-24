@@ -21,6 +21,7 @@
 "{count} files, {people} name a person": "{count} file{count:|s}, {people} name{people:s|} a person",
 "{count} interfaces, {devices} devices": "{count} interface{count:|s}, {devices} device{devices:|s}",
 "{count} libraries checked": "{count} librar{count:y|ies} checked",
+"{count} modules": "{count} module{count:|s}",
 "{count} names": "{count} name{count:|s}",
 "{count} names exist": "{count} name{count: exists|s exist}",
 "{count} networks, {strong} with WPA2 or WPA3": "{count} network{count:|s}, {strong} with WPA2 or WPA3",

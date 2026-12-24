@@ -22,10 +22,15 @@ def plain(text: object) -> str:
     return "\n".join("\\&" + line if line.startswith(".") else line for line in out.splitlines())
 
 
+def value(p: click.Option) -> str:
+    kind = p.type.name.upper()
+    return p.metavar or {"INTEGER": "N", "INTEGER RANGE": "N", "FLOAT": "N", "FLOAT RANGE": "N"}.get(kind, kind)
+
+
 def option(p: click.Option) -> str:
     names = ", ".join(f"\\fB{plain(n)}\\fR" for n in [*sorted(p.opts, key=len), *p.secondary_opts])
-    value = "" if p.is_flag or p.count else f" \\fI{plain(p.metavar or p.type.name.upper())}\\fR"
-    return f".TP\n{names}{value}\n{plain(p.help or '')}\n"
+    more = "" if p.is_flag or p.count else f" \\fI{plain(value(p))}\\fR"
+    return f".TP\n{names}{more}\n{plain(p.help or '')}\n"
 
 
 def main(version: str, seconds: str) -> None:
@@ -70,6 +75,7 @@ def main(version: str, seconds: str) -> None:
         ("AURECON_HOME", tr("one folder for settings, history and cache")),
         ("AURECON_ENGINE", tr("path of the native engine, or off")),
         ("AURECON_TOKEN", tr("fixed token for the web interface")),
+        ("AURECON_CHROME", tr("path of Chrome or Chromium, for screenshots")),
         ("NO_COLOR", tr("no colours")),
     ):
         out.append(f".TP\n.B {name}\n{plain(about)}\n")

@@ -142,6 +142,8 @@ class Config:
 
     def chosen(self, name: str) -> bool:
         """Whether the user has set it, here or in the environment."""
+        if name == "general.language" and os.environ.get("AURECON_LANG"):
+            return True
         return name in self.overrides or name in self.values or "AURECON_" + name.upper().replace(".", "_") in os.environ
 
     def set(self, name: str, value: Any) -> Any:
