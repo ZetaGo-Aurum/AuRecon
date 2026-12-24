@@ -50,7 +50,7 @@ fetch() { # URL, file; fails quietly
     if has curl; then
         curl -fsSL --retry 2 --connect-timeout 20 -o "$2" "$1" 2> /dev/null
     elif has wget; then
-        wget -q -O "$2" "$1" 2> /dev/null
+        wget -q -T 20 -O "$2" "$1" 2> /dev/null
     else
         die "curl or wget is needed." "Butuh curl atau wget."
     fi
@@ -114,43 +114,51 @@ with_apt() { # folder of the repository, prefix of the system
     $sudo chmod 644 "$etc/sources.list.d/aurecon.list"
 }
 
-lists() { # reads the lists of apt; a new system is often busy with them by itself
-    waited=
-    until $sudo env LC_ALL=C apt-get update -qq "$@" 2> "$work/error"; do
-        if ! grep -q 'get lock' "$work/error" || [ ${#waited} = 100 ]; then
-            cat "$work/error" >&2
-            return 1
-        fi
-        [ -n "$waited" ] || say "The system is busy with updates; waiting for it." "Sistem sedang sibuk dengan pembaruan; menunggu sampai selesai."
-        waited=$waited.
-        sleep 3
-    done
+waited=
+busy() { # waits a moment, for 5 minutes in all: a new system is often busy with its updates
+    [ -n "$waited" ] || say "The system is busy with updates; waiting for it." "Sistem sedang sibuk dengan pembaruan; menunggu sampai selesai."
+    waited=$waited.
+    sleep 3
+    [ ${#waited} -lt 100 ]
 }
+
+lists() { # reads the lists of apt until our package is in them
+    for try in 1 2 3; do
+        # What other sources have to say does not matter here, but the lock does.
+        while ! $sudo env LC_ALL=C apt-get update -qq "$@" 2> "$work/error" && grep -q 'get lock' "$work/error" && busy; do :; done
+        if apt-cache policy aurecon | grep -qF " $site/"; then return 0; fi
+        [ $try = 3 ] || sleep 3
+    done
+    cat "$work/error" >&2
+    return 1
+}
+
+fits_apt() { $sudo env LC_ALL=C apt-get install --dry-run aurecon > "$work/plan" 2>&1; }
 
 debian() {
     root
     with_apt apt ''
     # Only this list is new; when the others are there, they need no refresh.
-    if ls /var/lib/apt/lists/*_Packages* > /dev/null 2>&1; then
-        lists -o Dir::Etc::sourcelist=sources.list.d/aurecon.list -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0
+    set -- -o Dir::Etc::sourcelist=sources.list.d/aurecon.list -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0 -o Acquire::Retries=0
+    ls /var/lib/apt/lists/*_Packages* > /dev/null 2>&1 || set --
+    if ! lists "$@"; then
+        say "apt gets no package from $site; trying without it." "apt tidak mendapat paket dari $site; mencoba tanpa paket."
+    elif ! fits_apt && ! { lists && fits_apt; }; then
+        grep '^ aurecon : \|^E: ' "$work/plan" || true
+        say "The package does not fit this system; trying without it." "Paketnya tidak cocok untuk sistem ini; mencoba tanpa paket."
     else
-        lists
-    fi
-    if ! $sudo apt-get install --dry-run aurecon > "$work/plan" 2>&1; then
-        $sudo rm -f /etc/apt/sources.list.d/aurecon.list /etc/apt/keyrings/aurecon.gpg
-        say "The package does not fit this system (Python 3.10 is needed); trying without it." \
-            "Paketnya tidak cocok untuk sistem ini (butuh Python 3.10); mencoba tanpa paket."
-        folder
+        # shellcheck disable=SC2086 # several options on purpose
+        set -- $sudo env DEBIAN_FRONTEND=noninteractive apt-get install $unasked -o DPkg::Lock::Timeout=600 aurecon
+        "$@" || { lists && "$@"; } # old lists name packages that are gone
         return
     fi
-    # shellcheck disable=SC2086 # several options on purpose
-    set -- $sudo env DEBIAN_FRONTEND=noninteractive apt-get install $unasked -o DPkg::Lock::Timeout=600 aurecon
-    "$@" || { lists && "$@"; } # old lists name packages that are gone
+    $sudo rm -f /etc/apt/sources.list.d/aurecon.list /etc/apt/keyrings/aurecon.gpg
+    folder
 }
 
 termux() {
     with_apt termux "$PREFIX"
-    apt-get update -qq || true # by itself, pkg does not notice a new list
+    lists || true # by itself, pkg does not notice a new list
     # Python recommends a compiler and a window toolkit there: 120 MB that nobody needs for this.
     # shellcheck disable=SC2086 # several options on purpose
     set -- install $unasked --no-install-recommends aurecon
@@ -188,7 +196,10 @@ arch() {
     printf '\n[aurecon]\nSigLevel = %s\nServer = %s/arch/$arch\n' "$level" "$site" | pacman_conf
     # Without Python the whole system is brought up to date with it: Arch does not
     # support installing new libraries into an old system.
-    if has python3; then $sudo pacman -Sy --noconfirm --needed aurecon; else $sudo pacman -Syu --noconfirm --needed aurecon; fi
+    if has python3; then sync=-Sy; else sync=-Syu; fi
+    set -- $sudo pacman $sync --noconfirm --needed aurecon
+    while [ -e /var/lib/pacman/db.lck ] && busy; do :; done
+    "$@" || { sleep 5 && "$@"; } # a server may have a bad moment
 }
 
 fedora() {
@@ -201,8 +212,7 @@ fedora() {
         $sudo cp "$work/repo" /etc/yum.repos.d/aurecon.repo
         $sudo dnf install -y aurecon || {
             $sudo rm -f /etc/yum.repos.d/aurecon.repo
-            say "The package does not fit this system (Python 3.10 is needed); trying without it." \
-                "Paketnya tidak cocok untuk sistem ini (butuh Python 3.10); mencoba tanpa paket."
+            say "The package does not fit this system; trying without it." "Paketnya tidak cocok untuk sistem ini; mencoba tanpa paket."
             $sudo dnf install -y python3.12 || true # RHEL 8 and 9 have it beside their own
             folder
         }
@@ -432,7 +442,10 @@ main() {
         return
     fi
     way=folder
-    if [ -z "$only_me$from_source" ] && offer; then
+    if [ -n "$only_me$from_source" ]; then :
+    elif ! offer; then
+        say "No answer from $site; trying without a package." "Tidak ada jawaban dari $site; mencoba tanpa paket."
+    else
         if [ -n "${TERMUX_VERSION:-}" ] || case ${PREFIX:-} in *com.termux*) true ;; *) false ;; esac then
             way=termux
         elif has apt-get && has dpkg; then
