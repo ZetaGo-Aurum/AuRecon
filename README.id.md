@@ -15,8 +15,14 @@ Memetakan target sampai ke akarnya: web, jaringan, WiFi, nomor telepon, email, n
 
 ## Pasang
 
-Satu perintah untuk Ubuntu, Debian, Kali, Mint, Arch, Manjaro, Fedora, openSUSE, Alpine, macOS, dan
-Termux:
+Cukup satu perintah, juga di sistem yang baru saja dipasang. Ubuntu, Debian, Kali, Mint, Raspberry Pi
+OS, dan Alpine:
+
+```sh
+wget -qO- https://raw.githubusercontent.com/ZetaGo-Aurum/AuRecon/main/install.sh | sh
+```
+
+Android (Termux), Arch, Manjaro, Fedora, openSUSE, dan macOS:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/ZetaGo-Aurum/AuRecon/main/install.sh | sh
@@ -28,17 +34,22 @@ Windows, di PowerShell:
 irm https://raw.githubusercontent.com/ZetaGo-Aurum/AuRecon/main/install.ps1 | iex
 ```
 
-Perintah ini menambahkan sumber paket ke sistem Anda, jadi setelah itu AuRecon sama seperti paket
-lainnya:
+Di Linux dan Termux, perintah ini menambahkan sumber paket ke sistem Anda lalu memasang AuRecon dari
+sana. Setelah itu AuRecon sama seperti paket lain, dan pembaruannya datang bersama yang lain:
 
-| Sistem | Pasang dan perbarui dengan |
+| Sistem | Yang bisa dipakai setelah itu |
 |---|---|
 | Debian, Ubuntu, Kali, Mint, Raspberry Pi OS | `sudo apt install aurecon` |
 | Android (Termux) | `pkg install aurecon` |
 | Arch, Manjaro, EndeavourOS | `sudo pacman -S aurecon` |
 | Fedora, openSUSE | `sudo dnf install aurecon`, `sudo zypper install aurecon` |
-| macOS | `brew tap zetago-aurum/aurecon https://github.com/ZetaGo-Aurum/AuRecon && brew install zetago-aurum/aurecon/aurecon` |
-| Windows | `scoop install https://zetago-aurum.github.io/AuRecon/aurecon.json` |
+
+Yang berikut tidak perlu pemasang lebih dulu:
+
+| Sistem | Perintah |
+|---|---|
+| Homebrew | `brew tap zetago-aurum/aurecon https://github.com/ZetaGo-Aurum/AuRecon && brew install zetago-aurum/aurecon/aurecon` |
+| Scoop | `scoop install https://zetago-aurum.github.io/AuRecon/aurecon.json` |
 | Docker | `docker run -it --rm ghcr.io/zetago-aurum/aurecon` |
 | Python 3.10 atau lebih baru | `pipx install git+https://github.com/ZetaGo-Aurum/AuRecon` |
 

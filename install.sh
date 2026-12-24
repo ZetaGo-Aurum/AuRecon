@@ -4,6 +4,7 @@
 # AuRecon installer for Linux, macOS, Android (Termux) and other Unix systems.
 #
 #   curl -fsSL https://zetago-aurum.github.io/AuRecon/install.sh | sh
+#   wget -qO- https://zetago-aurum.github.io/AuRecon/install.sh | sh
 #
 # With options:  curl -fsSL ... | sh -s -- --user
 #
@@ -16,11 +17,13 @@
 #
 # Debian, Ubuntu, Kali, Arch, Manjaro, Fedora, openSUSE and Termux get a package
 # and its repository, so later updates come with the system's own. Any other
-# system gets a folder that needs nothing but Python 3.10 or newer.
+# system gets a folder, and a Python for it where there is none from 3.10 on. It
+# works on a system set up a minute ago, and asks for nothing but your password.
 set -eu
 
 site=${AURECON_SITE:-https://zetago-aurum.github.io/AuRecon}
 home=${AURECON_REPO:-https://github.com/ZetaGo-Aurum/AuRecon}
+pythons=https://github.com/astral-sh/python-build-standalone/releases/download
 work=
 sudo=
 
@@ -92,6 +95,9 @@ key() { # file name: fetches the key of a signed site
     fetch "$site/$1" "$work/$1" || die "The key of the repository is missing: $site/$1" "Kunci repositori tidak ada: $site/$1"
 }
 
+# For apt: a setting that you have changed stays as it is, without a question.
+unasked='-y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold'
+
 with_apt() { # folder of the repository, prefix of the system
     etc=$2/etc/apt
     if key aurecon.gpg; then
@@ -108,14 +114,27 @@ with_apt() { # folder of the repository, prefix of the system
     $sudo chmod 644 "$etc/sources.list.d/aurecon.list"
 }
 
+lists() { # reads the lists of apt; a new system is often busy with them by itself
+    waited=
+    until $sudo env LC_ALL=C apt-get update -qq "$@" 2> "$work/error"; do
+        if ! grep -q 'get lock' "$work/error" || [ ${#waited} = 100 ]; then
+            cat "$work/error" >&2
+            return 1
+        fi
+        [ -n "$waited" ] || say "The system is busy with updates; waiting for it." "Sistem sedang sibuk dengan pembaruan; menunggu sampai selesai."
+        waited=$waited.
+        sleep 3
+    done
+}
+
 debian() {
     root
     with_apt apt ''
     # Only this list is new; when the others are there, they need no refresh.
     if ls /var/lib/apt/lists/*_Packages* > /dev/null 2>&1; then
-        $sudo apt-get update -qq -o Dir::Etc::sourcelist=sources.list.d/aurecon.list -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0
+        lists -o Dir::Etc::sourcelist=sources.list.d/aurecon.list -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0
     else
-        $sudo apt-get update -qq
+        lists
     fi
     if ! $sudo apt-get install --dry-run aurecon > "$work/plan" 2>&1; then
         $sudo rm -f /etc/apt/sources.list.d/aurecon.list /etc/apt/keyrings/aurecon.gpg
@@ -124,15 +143,28 @@ debian() {
         folder
         return
     fi
-    set -- $sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y aurecon
-    "$@" || { $sudo apt-get update && "$@"; } # old lists name packages that are gone
+    # shellcheck disable=SC2086 # several options on purpose
+    set -- $sudo env DEBIAN_FRONTEND=noninteractive apt-get install $unasked -o DPkg::Lock::Timeout=600 aurecon
+    "$@" || { lists && "$@"; } # old lists name packages that are gone
 }
 
 termux() {
     with_apt termux "$PREFIX"
-    pkg update || true # by itself, pkg does not notice a new list
+    apt-get update -qq || true # by itself, pkg does not notice a new list
     # Python recommends a compiler and a window toolkit there: 120 MB that nobody needs for this.
-    pkg install -y --no-install-recommends aurecon
+    # shellcheck disable=SC2086 # several options on purpose
+    set -- install $unasked --no-install-recommends aurecon
+    pkg "$@" || pkg --check-mirror "$@" # the second one takes another server
+    if ! starts; then
+        say "Some libraries here are too old for it; bringing Termux up to date." "Sebagian pustaka di sini terlalu lama; Termux diperbarui dulu."
+        # shellcheck disable=SC2086
+        pkg upgrade $unasked
+        starts || aurecon --version
+    fi
+}
+
+starts() {
+    python3 -c 'import ssl, sqlite3, zlib' > /dev/null 2>&1 && aurecon --version > /dev/null 2>&1
 }
 
 pacman_conf() { # takes our part out of the settings and adds what comes in instead
@@ -164,7 +196,7 @@ fedora() {
     fetch "$site/rpm/aurecon.repo" "$work/repo" || die "Not found: $site/rpm/aurecon.repo" "Tidak ada: $site/rpm/aurecon.repo"
     if has zypper; then
         $sudo cp "$work/repo" /etc/zypp/repos.d/aurecon.repo
-        $sudo zypper --non-interactive --gpg-auto-import-keys install aurecon
+        $sudo env ZYPP_LOCK_TIMEOUT=600 zypper --non-interactive --gpg-auto-import-keys install aurecon
     else
         $sudo cp "$work/repo" /etc/yum.repos.d/aurecon.repo
         $sudo dnf install -y aurecon || {
@@ -177,14 +209,45 @@ fedora() {
     fi
 }
 
+alpine() { # has no package yet, but the Python for the folder
+    root
+    has python3 || $sudo apk add --quiet python3
+    folder
+}
+
 # ---- a folder of its own ----------------------------------------------------
 
 find_python() { # sets $py to a Python that is new enough
-    for py in "${AURECON_PYTHON:-python3}" python3.15 python3.14 python3.13 python3.12 python3.11 python3.10 python; do
-        has "$py" && "$py" -c 'import sys, ssl, sqlite3; sys.exit(sys.version_info < (3, 10))' 2> /dev/null && return
+    for py in "${AURECON_PYTHON:-python3}" python3.15 python3.14 python3.13 python3.12 python3.11 python3.10 python "$app-python/bin/python3"; do
+        # On a new Mac this one only opens a window that offers developer tools.
+        case $(uname -s)$(command -v "$py") in Darwin/usr/bin/python3) continue ;; esac
+        has "$py" && fits "$py" && return
     done
-    die "Python 3.10 or newer is needed. Install it with your system's package manager, then run this again." \
-        "Butuh Python 3.10 atau lebih baru. Pasang lewat manajer paket sistem Anda, lalu jalankan lagi."
+    own_python ||
+        die "Python 3.10 or newer is needed. Install it with your system's package manager, then run this again." \
+            "Butuh Python 3.10 atau lebih baru. Pasang lewat manajer paket sistem Anda, lalu jalankan lagi."
+}
+
+fits() {
+    "$1" -c 'import sys, ssl, sqlite3; sys.exit(sys.version_info < (3, 10))' 2> /dev/null
+}
+
+own_python() { # one for AuRecon alone, next to it
+    case $(uname -s)-$(uname -m) in
+    Darwin-arm64) build=aarch64-apple-darwin sum=31560ea435133f1f81691492e56a84471e618ce242a835eb87e24c79c57c993c ;;
+    Darwin-x86_64) build=x86_64-apple-darwin sum=9e108fdb39f20ebcd1e618c3ece8d34e9b98731429e5f81729c867e94604b191 ;;
+    Linux-aarch64) build=aarch64-unknown-linux-gnu sum=0d5e1d3b73331d78d11d2d8653f20fb6efb1ac2fac62845cd7fdd87dc2da2758 ;;
+    Linux-x86_64) build=x86_64-unknown-linux-gnu sum=af8720bd1e0d71d84f3da6cbf0d8ac93fc1bc381e868f173c880a3f134bd0b19 ;;
+    *) return 1 ;;
+    esac
+    say "No Python from 3.10 on here; fetching one for AuRecon alone." "Tidak ada Python 3.10 ke atas di sini; mengunduh satu khusus untuk AuRecon."
+    fetch "$pythons/20261215/cpython-3.14.11%2B20261215-$build-install_only_stripped.tar.gz" "$work/python.tar.gz" || return 1
+    [ "$(sha256 "$work/python.tar.gz")" = $sum ] || return 1
+    rm -rf "$app-python"
+    mkdir -p "$app-python"
+    tar -xzf "$work/python.tar.gz" -C "$app-python" --strip-components=1
+    py=$app-python/bin/python3
+    fits "$py" || { rm -rf "$app-python"; return 1; }
 }
 
 machine() { # name of the finished folder for this machine
@@ -213,8 +276,8 @@ places() { # sets $app and $bin
 }
 
 folder() { # the finished folder from the newest release, or built here
-    find_python
     places
+    find_python
     if [ -z "$from_source" ] && fetch "$home/releases/latest/download/SHA256SUMS" "$work/sums"; then
         name=$(sed -n "s/^[0-9a-f]*  \(aurecon-.*-$(machine)\.tar\.gz\)$/\1/p" "$work/sums")
         [ -n "$name" ] || die "The newest release has nothing for $(machine)." "Rilis terbaru tidak punya paket untuk $(machine)."
@@ -328,7 +391,7 @@ uninstall() {
     fi
     places
     if [ -d "$app" ]; then
-        rm -rf "$app"
+        rm -rf "$app" "$app-python"
         for link in "$bin/aurecon" "$bin/AuRecon" "$(dirname "$bin")"/share/bash-completion/completions/aurecon "$(dirname "$bin")"/share/zsh/site-functions/_aurecon \
             "$(dirname "$bin")"/share/fish/vendor_completions.d/aurecon.fish "$(dirname "$bin")"/share/man/man1/aurecon.1.gz; do
             [ -L "$link" ] && [ ! -e "$link" ] && rm "$link"
@@ -357,7 +420,7 @@ main() {
         --source) from_source=1 ;;
         --uninstall) remove=1 ;;
         -h|--help)
-            sed -n '4,20s/^# \{0,1\}//p' "$0"
+            sed -n '4,21s/^# \{0,1\}//p' "$0"
             return
             ;;
         *) die "Unknown option: $arg (try --help)" "Opsi tidak dikenal: $arg (coba --help)" ;;
@@ -378,6 +441,8 @@ main() {
             case $(uname -m) in x86_64|aarch64|armv7l) way=arch ;; esac
         elif has dnf || has zypper; then
             case $(uname -m) in x86_64|aarch64|armv7l|i?86|riscv64) way=fedora ;; esac
+        elif has apk; then
+            way=alpine
         fi
     fi
     say "Installing AuRecon" "Memasang AuRecon"

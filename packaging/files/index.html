@@ -56,7 +56,9 @@ select:hover { border-color: var(--metal); }
 </header>
 
 <h2><span data-t="one">One command for every system</span></h2>
-<p class="muted"><span data-t="unix">Linux, macOS and Android (Termux):</span></p>
+<p class="muted">Ubuntu, Debian, Kali, Mint, Raspberry Pi OS, Alpine:</p>
+<div class="box"><pre>wget -qO- @SITE@/install.sh | sh</pre></div>
+<p class="muted">Android (Termux), Arch, Manjaro, Fedora, openSUSE, macOS:</p>
 <div class="box"><pre>curl -fsSL @SITE@/install.sh | sh</pre></div>
 <p class="muted"><span data-t="win">Windows, in PowerShell:</span></p>
 <div class="box"><pre>irm @SITE@/install.ps1 | iex</pre></div>

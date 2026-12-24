@@ -1,22 +1,28 @@
 <div align="center">
 
-<img src="src/aurecon/web/static/icon.svg" width="92" alt="">
+<img src="https://raw.githubusercontent.com/ZetaGo-Aurum/AuRecon/main/src/aurecon/web/static/icon.svg" width="92" alt="">
 
 # AuRecon
 
 **Reconnaissance refined to gold.** Au for gold, Recon for scouting.<br>
 Maps a target down to its roots: web, network, WiFi, phone, email, usernames and files.
 
-[Bahasa Indonesia](README.id.md) · [Install](#install) · [Guide](src/aurecon/guide/en/01-start.md) · [Licence](#licence)
+[Bahasa Indonesia](https://github.com/ZetaGo-Aurum/AuRecon/blob/main/README.id.md) · [Install](#install) · [Guide](https://github.com/ZetaGo-Aurum/AuRecon/blob/main/src/aurecon/guide/en/01-start.md) · [Licence](#licence)
 
-<img src="docs/img/tui.png" width="860" alt="The interactive screen: a tree of the site on the right, the modules on the left">
+<img src="https://raw.githubusercontent.com/ZetaGo-Aurum/AuRecon/main/docs/img/tui.png" width="860" alt="The interactive screen: a tree of the site on the right, the modules on the left">
 
 </div>
 
 ## Install
 
-One command for Ubuntu, Debian, Kali, Mint, Arch, Manjaro, Fedora, openSUSE, Alpine, macOS and
-Termux:
+One command, also on a system that was set up a minute ago. Ubuntu, Debian, Kali, Mint, Raspberry
+Pi OS and Alpine:
+
+```sh
+wget -qO- https://raw.githubusercontent.com/ZetaGo-Aurum/AuRecon/main/install.sh | sh
+```
+
+Android (Termux), Arch, Manjaro, Fedora, openSUSE and macOS:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/ZetaGo-Aurum/AuRecon/main/install.sh | sh
@@ -28,16 +34,22 @@ Windows, in PowerShell:
 irm https://raw.githubusercontent.com/ZetaGo-Aurum/AuRecon/main/install.ps1 | iex
 ```
 
-It adds the package source of your system, so from then on AuRecon behaves like any other package:
+On Linux and in Termux, that adds the package source to your system and installs AuRecon from it.
+From then on it is a package like any other, and its updates come together with the others:
 
-| System | Install and update by |
+| System | What works from then on |
 |---|---|
 | Debian, Ubuntu, Kali, Mint, Raspberry Pi OS | `sudo apt install aurecon` |
 | Android (Termux) | `pkg install aurecon` |
 | Arch, Manjaro, EndeavourOS | `sudo pacman -S aurecon` |
 | Fedora, openSUSE | `sudo dnf install aurecon`, `sudo zypper install aurecon` |
-| macOS | `brew tap zetago-aurum/aurecon https://github.com/ZetaGo-Aurum/AuRecon && brew install zetago-aurum/aurecon/aurecon` |
-| Windows | `scoop install https://zetago-aurum.github.io/AuRecon/aurecon.json` |
+
+These need no installer before them:
+
+| System | Command |
+|---|---|
+| Homebrew | `brew tap zetago-aurum/aurecon https://github.com/ZetaGo-Aurum/AuRecon && brew install zetago-aurum/aurecon/aurecon` |
+| Scoop | `scoop install https://zetago-aurum.github.io/AuRecon/aurecon.json` |
 | Docker | `docker run -it --rm ghcr.io/zetago-aurum/aurecon` |
 | Any Python 3.10 or newer | `pipx install git+https://github.com/ZetaGo-Aurum/AuRecon` |
 
@@ -102,8 +114,8 @@ Screens, findings, reports and the whole guide are translated.
   sites, known leaks of an email address, hidden author, place and software in photos and documents.
 
 <table><tr>
-<td width="68%"><img src="docs/img/web.png" alt="The web interface with the list of findings"></td>
-<td><img src="docs/img/phone.png" alt="The same scan on a phone in Termux"></td>
+<td width="68%"><img src="https://raw.githubusercontent.com/ZetaGo-Aurum/AuRecon/main/docs/img/web.png" alt="The web interface with the list of findings"></td>
+<td><img src="https://raw.githubusercontent.com/ZetaGo-Aurum/AuRecon/main/docs/img/phone.png" alt="The same scan on a phone in Termux"></td>
 </tr></table>
 
 Reports come as one HTML file that works offline, Markdown, text, CSV, JSON, JSON Lines or SARIF.
@@ -120,12 +132,12 @@ into scripts and pipelines.
 
 Without the engine a stand-in in Python takes over, so AuRecon runs wherever Python does. Modules
 start as soon as there is something for them, and one failing never stops the others. You can
-[write your own](src/aurecon/guide/en/08-plugins.md) in ten lines.
+[write your own](https://github.com/ZetaGo-Aurum/AuRecon/blob/main/src/aurecon/guide/en/08-plugins.md) in ten lines.
 
 Some ninety public projects were surveyed first, among them subfinder, amass, katana, feroxbuster,
 bbot, PhoneInfoga, WhatsMyName and Kismet. What AuRecon learned from them, and where it goes its own
-way, is in [docs/RESEARCH.md](docs/RESEARCH.md). No code was copied from them; libraries and data in
-use are listed in [NOTICE.md](NOTICE.md).
+way, is in [docs/RESEARCH.md](https://github.com/ZetaGo-Aurum/AuRecon/blob/main/docs/RESEARCH.md). No code was copied from them; libraries and data in
+use are listed in [NOTICE.md](https://github.com/ZetaGo-Aurum/AuRecon/blob/main/NOTICE.md).
 
 ```sh
 git clone https://github.com/ZetaGo-Aurum/AuRecon && cd AuRecon
@@ -133,25 +145,25 @@ cargo build --release --manifest-path engine/Cargo.toml   # optional, the native
 pip install -e . && aurecon demo --scan
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) and, for releases and package sources,
-[docs/PUBLISHING.md](docs/PUBLISHING.md).
+See [CONTRIBUTING.md](https://github.com/ZetaGo-Aurum/AuRecon/blob/main/CONTRIBUTING.md) and, for releases and package sources,
+[docs/PUBLISHING.md](https://github.com/ZetaGo-Aurum/AuRecon/blob/main/docs/PUBLISHING.md).
 
 ## Only with permission
 
 AuRecon is for systems you own or may test, and for public information used lawfully. It asks before
 every active test and keeps a dated record of your answer. It does not break in, guess passwords,
 disturb WiFi, or claim to locate a phone. What leaves your machine, and to whom, is written down in
-[Permission and privacy](src/aurecon/guide/en/07-privacy.md).
+[Permission and privacy](https://github.com/ZetaGo-Aurum/AuRecon/blob/main/src/aurecon/guide/en/07-privacy.md).
 
 Scanning others without permission is a crime in most countries. `aurecon laws japan` names the law
 and the article: the list covers 102 countries on every continent and the treaties between them, 139
 references in all, each with a link to the text. You can also read it as one page,
-[docs/LAWS.md](docs/LAWS.md). It is no legal advice.
+[docs/LAWS.md](https://github.com/ZetaGo-Aurum/AuRecon/blob/main/docs/LAWS.md). It is no legal advice.
 
-Found a weakness in AuRecon itself? [SECURITY.md](SECURITY.md) says where to report it.
+Found a weakness in AuRecon itself? [SECURITY.md](https://github.com/ZetaGo-Aurum/AuRecon/blob/main/SECURITY.md) says where to report it.
 
 ## Licence
 
-Open source under the [GNU GPL 3.0 or later](LICENSE), or, for those who cannot work under the GPL,
-the [AuRecon Gold License](LICENSE-GOLD.md) by written agreement. You choose.
+Open source under the [GNU GPL 3.0 or later](https://github.com/ZetaGo-Aurum/AuRecon/blob/main/LICENSE), or, for those who cannot work under the GPL,
+the [AuRecon Gold License](https://github.com/ZetaGo-Aurum/AuRecon/blob/main/LICENSE-GOLD.md) by written agreement. You choose.
 Copyright © 2026 Aleocrophic.

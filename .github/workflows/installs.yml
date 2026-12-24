@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-AuRecon-Gold-1.0
 #
-# Installs AuRecon on every system the way people do, has it scan its own
-# practice shop, and removes it again. Called with `packages`, it takes what this
-# run has just built. Otherwise it takes what is published: as the last step of
-# every release, and whenever you like with Actions → Installs → Run workflow.
+# Installs AuRecon with one command on systems that know nothing of it, has it
+# scan its own practice shop, and removes it again. Called with `packages`, it
+# takes what this run has just built. Otherwise it takes what is published: as the
+# last step of every release, and whenever you like with Actions → Installs → Run
+# workflow.
 name: Installs
 
 on:
@@ -48,8 +49,11 @@ jobs:
         image:
           - debian:12
           - debian:13
+          - ubuntu:20.04 # its Python is too old, so it gets one from us
           - ubuntu:22.04
           - ubuntu:24.04
+          - ubuntu:26.04
+          - linuxmintd/mint22-amd64
           - kalilinux/kali-rolling
           - archlinux
           - manjarolinux/base
@@ -72,38 +76,40 @@ jobs:
           curl -fsS --retry 20 --retry-delay 1 --retry-connrefused -o /dev/null "$AURECON_SITE/version.txt"
       - run: |
           cat > inside.sh <<'EOF'
-          export AURECON_SITE="$1" AURECON_REPO="$2" DEBIAN_FRONTEND=noninteractive TERM=xterm-256color
+          export AURECON_SITE="$1" AURECON_REPO="$2" TERM=xterm-256color
+          again=true
           if [ -n "${PREFIX:-}" ]; then # Termux
-            yes | pkg update || true
-            yes | pkg install curl
+            export TERMUX_PKG_NO_MIRROR_SELECT=1 # its first server, not one of sixty by chance
             again='pkg uninstall -y aurecon && pkg install -y AuRecon'
           elif command -v apt-get; then
-            apt-get update -qq && apt-get install -y -qq curl ca-certificates
-            again='apt-get remove -y aurecon && apt-get install -y AuRecon'
+            # An image has less in it than a new system, which brings wget and looks for updates by itself.
+            apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq wget ca-certificates
+            (apt-get update; DEBIAN_FRONTEND=noninteractive apt-get install -y --reinstall perl-base) > /dev/null 2>&1 &
+            [ "$3" = ubuntu:20.04 ] || again='apt-get remove -y aurecon && apt-get install -y AuRecon'
           elif command -v pacman; then again='pacman -R --noconfirm aurecon && pacman -S --noconfirm AuRecon'
           elif command -v dnf; then again='dnf remove -y aurecon && dnf install -y AuRecon'
           elif command -v zypper; then again='zypper --non-interactive remove aurecon && zypper --non-interactive install AuRecon'
-          else apk add curl python3 && again=true # no package there, install.sh takes the archive
           fi
+          get() { if command -v curl > /dev/null; then curl -fsSL "$1"; else wget -qO- "$1"; fi; }
 
           try() { # with the installer, then by hand with the system's own package manager
-            curl -fsSL "$AURECON_SITE/install.sh" | sh
+            get "$AURECON_SITE/install.sh" | sh
             sh -c "$again"
             aurecon --version
             aurecon doctor | grep 'Native engine *[0-9]'
             aurecon demo --scan | grep '2 critical'
-            curl -fsSL "$AURECON_SITE/install.sh" | sh -s -- --uninstall
+            get "$AURECON_SITE/install.sh" | sh -s -- --uninstall
             hash -r
             if command -v aurecon; then exit 1; fi
           }
           try
           # The packages of this run come with a signature and, in a second place, without.
-          if curl -fsSL -o /dev/null "$AURECON_SITE/unsigned/version.txt"; then
+          if get "$AURECON_SITE/unsigned/version.txt"; then
             AURECON_SITE=$AURECON_SITE/unsigned
             try
           fi
           EOF
-          inside() { docker run --rm --network host --volume "$PWD/inside.sh:/inside.sh:ro" "$IMAGE" sh -eux /inside.sh "$AURECON_SITE" "$AURECON_REPO"; }
+          inside() { docker run --rm --network host --volume "$PWD/inside.sh:/inside.sh:ro" "$IMAGE" sh -eux /inside.sh "$AURECON_SITE" "$AURECON_REPO" "$IMAGE"; }
           inside || { sleep 30; inside; } # the servers of a system can have a bad moment
 
   # GitHub is short of Macs: a job waits for one, and is cancelled after a quarter
@@ -128,7 +134,7 @@ jobs:
           python3 -m http.server --bind 127.0.0.1 --directory site 8099 > /dev/null 2>&1 &
           curl -fsS --retry 20 --retry-delay 1 --retry-connrefused -o /dev/null "$AURECON_SITE/version.txt"
       - run: |
-          export PATH="$HOME/.local/bin:$PATH"
+          export PATH="$HOME/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin" # a new Mac: no Python, no Homebrew
           curl -fsSL "$AURECON_SITE/install.sh" | sh
           aurecon --version
           aurecon doctor | grep 'Native engine *[0-9]'
