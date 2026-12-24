@@ -171,7 +171,7 @@ class Digger:
         async for r in ctx.engine.fetch(ctx.http, shuffled(urls), retries=0, max_body=512 << 10):
             self.tally["done"] += 1
             if self.tally["done"] % 100 == 0:
-                ctx.progress(self.tally["done"], self.tally["total"], tr(f"{self.tally['found']} found", f"{self.tally['found']} ditemukan"))
+                ctx.progress(self.tally["done"], self.tally["total"], tr("{count} found", count=self.tally['found']))
             if not missing.is_missing(r):
                 hits.append(r)
         # Many answers of exactly the same shape are one rule of the server, not many pages.
@@ -234,8 +234,8 @@ async def listings(ctx: Context, site: Asset, folders: list[str]) -> None:
 
 @module(
     "dirs",
-    T("Hidden paths", "Path tersembunyi"),
-    T("Guesses folders and files and learns each site's own 'not found' page", "Menebak folder dan berkas, sambil mempelajari halaman 'tidak ditemukan' tiap situs"),
+    T("Hidden paths"),
+    T("Guesses folders and files and learns each site's own 'not found' page"),
     kinds=("web", "ip"),
     contact=Contact.ACTIVE,
     after=("probe", "webports", "tech", "crawl", "js", "history"),
@@ -263,7 +263,7 @@ async def dirs(ctx: Context) -> None:
             await one(i, site)
 
     await asyncio.gather(*(gated(i, s) for i, s in enumerate(sites)))
-    ctx.progress(tally["total"], tally["total"], tr(f"{tally['found']} new paths, {tally['done']} tried", f"{tally['found']} path baru, {tally['done']} dicoba"))
+    ctx.progress(tally["total"], tally["total"], tr("{count} new paths, {done} tried", count=tally['found'], done=tally['done']))
 
 
 # ---- files that should not be public ----------------------------------------------------
@@ -446,15 +446,15 @@ class Inspector:
         names = [str(p.get("slug", "")) for p in people if isinstance(p, dict)] if isinstance(people, list) else []
         names = [n for n in names if n]
         if names:
-            ctx.find("exposed-info", site, ", ".join(names[:30]), name=tr("WordPress user list", "Daftar pengguna WordPress"))
+            ctx.find("exposed-info", site, ", ".join(names[:30]), name=tr("WordPress user list"))
             for n in names:
                 ctx.add("account", f"{site.value}/author/{n}", site, network="WordPress", user=n)
 
 
 @module(
     "exposure",
-    T("Exposed files", "Berkas terekspos"),
-    T("Repositories, credentials, backups, debug pages and admin panels", "Repositori, kredensial, cadangan, halaman debug, dan panel admin"),
+    T("Exposed files"),
+    T("Repositories, credentials, backups, debug pages and admin panels"),
     kinds=("web", "ip"),
     contact=Contact.ACTIVE,
     after=("probe", "webports", "tech", "crawl"),
@@ -475,4 +475,4 @@ async def exposure(ctx: Context) -> None:
 
     await asyncio.gather(*(one(s) for s in sites))
     done = inspector.tally["done"]
-    ctx.progress(done, done, tr(f"{ctx.state.findings} exposed, {done} checked", f"{ctx.state.findings} terekspos, {done} dicek"))
+    ctx.progress(done, done, tr("{count} exposed, {done} checked", count=ctx.state.findings, done=done))

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-AuRecon-Gold-1.0
-"""Consent and the permission record.
+"""Consent, the law behind it, and the permission record.
 
 Active modules send many requests, which is only lawful with the owner's
 permission. AuRecon asks once per target and keeps a dated note of the answer,
@@ -12,21 +12,20 @@ import json
 import time
 from pathlib import Path
 
-from aurecon.core import paths
-from aurecon.core.i18n import T
-from aurecon.core.targets import is_private_target, registrable
+from aurecon.core import laws, paths, region
+from aurecon.core.config import Config
+from aurecon.core.i18n import T, tr
+from aurecon.core.targets import Target, is_private_target, registrable
 
-NOTICE = T(
-    "AuRecon is for systems you own or have written permission to test, and for public information used lawfully. "
-    "Scanning others without permission can be a crime (in Indonesia: UU ITE article 30). You are responsible for how you use it.",
-    "AuRecon hanya untuk sistem milik Anda atau yang Anda punya izin tertulis untuk mengujinya, dan untuk informasi publik "
-    "yang dipakai secara sah. Memindai sistem orang lain tanpa izin dapat dipidana (UU ITE Pasal 30). Anda bertanggung jawab atas pemakaiannya.",
-)
+NOTICE = T("AuRecon is for systems you own or have written permission to test, and for public information used lawfully. Testing others without permission is a crime in most countries. You are responsible for how you use it.")
 
-QUESTION = T(
-    "Do you own {target}, or have permission to test it actively?",
-    "Apakah {target} milik Anda, atau Anda punya izin untuk mengujinya secara aktif?",
-)
+QUESTION = T("Do you own {target}, or have permission to test it actively?")
+
+
+def law(cfg: Config, target: Target | None = None) -> str:
+    """Which law forbids it without permission: where the target is, and where the user is."""
+    found = laws.reminder(laws.country_of(target) if target else "", region.home(cfg))
+    return tr("The law: {laws}", laws=found) if found else ""
 
 
 def _file() -> Path:

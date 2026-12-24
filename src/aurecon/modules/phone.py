@@ -16,22 +16,23 @@ from phonenumbers import PhoneNumberType, carrier, geocoder, timezone
 
 from aurecon.core.i18n import T, language, tr
 from aurecon.core.models import Contact
+from aurecon.core.region import home
 from aurecon.core.registry import module
 from aurecon.core.scan import Context
 
 TYPES = {
-    PhoneNumberType.MOBILE: T("mobile", "seluler"),
-    PhoneNumberType.FIXED_LINE: T("fixed line", "telepon tetap"),
-    PhoneNumberType.FIXED_LINE_OR_MOBILE: T("fixed or mobile", "tetap atau seluler"),
-    PhoneNumberType.TOLL_FREE: T("toll-free", "bebas pulsa"),
-    PhoneNumberType.PREMIUM_RATE: T("premium rate", "tarif premium"),
-    PhoneNumberType.SHARED_COST: T("shared cost", "biaya bersama"),
-    PhoneNumberType.VOIP: T("VoIP", "VoIP"),
-    PhoneNumberType.PERSONAL_NUMBER: T("personal number", "nomor pribadi"),
-    PhoneNumberType.PAGER: T("pager", "pager"),
-    PhoneNumberType.UAN: T("company number", "nomor perusahaan"),
-    PhoneNumberType.VOICEMAIL: T("voicemail", "kotak suara"),
-    PhoneNumberType.UNKNOWN: T("unknown", "tidak diketahui"),
+    PhoneNumberType.MOBILE: T("mobile"),
+    PhoneNumberType.FIXED_LINE: T("fixed line"),
+    PhoneNumberType.FIXED_LINE_OR_MOBILE: T("fixed or mobile"),
+    PhoneNumberType.TOLL_FREE: T("toll-free"),
+    PhoneNumberType.PREMIUM_RATE: T("premium rate"),
+    PhoneNumberType.SHARED_COST: T("shared cost"),
+    PhoneNumberType.VOIP: T("VoIP"),
+    PhoneNumberType.PERSONAL_NUMBER: T("personal number"),
+    PhoneNumberType.PAGER: T("pager"),
+    PhoneNumberType.UAN: T("company number"),
+    PhoneNumberType.VOICEMAIL: T("voicemail"),
+    PhoneNumberType.UNKNOWN: T("unknown"),
 }
 
 # Indonesian mobile prefixes (the three digits after +62). In 2025 XL Axiata and
@@ -75,18 +76,20 @@ def search_links(number: phonenumbers.PhoneNumber) -> list[tuple[str, str]]:
 
 @module(
     "phone",
-    T("Phone number", "Nomor telepon"),
-    T("Country, operator and line type from the number, plus places to look", "Negara, operator, dan jenis saluran dari nomornya, serta tempat mencari"),
+    T("Phone number"),
+    T("Country, operator and line type from the number, plus places to look"),
     kinds=("phone",),
     contact=Contact.PASSIVE,
 )
 async def phone(ctx: Context) -> None:
-    region = str(ctx.cfg.get("general.region") or "").upper()
+    # A number written the local way (08...) belongs to the user's own country.
+    country = None if ctx.target.startswith("+") else home(ctx.cfg)
+    if country == "":
+        raise ValueError(tr("write the number with its country code, e.g. +62 812 3456 7890, or set your country: aurecon config set general.region ID"))
     try:
-        # A number written the local way (08...) belongs to the user's own region.
-        number = phonenumbers.parse(ctx.target, None if ctx.target.startswith("+") else region if len(region) == 2 else "ID")
+        number = phonenumbers.parse(ctx.target, country)
     except phonenumbers.NumberParseException as e:
-        raise ValueError(tr(f"cannot read the number: {e}", f"tidak bisa membaca nomor: {e}")) from None
+        raise ValueError(tr("cannot read the number: {why}", why=e)) from None
 
     form = phonenumbers.PhoneNumberFormat
     e164 = phonenumbers.format_number(number, form.E164)
@@ -102,7 +105,7 @@ async def phone(ctx: Context) -> None:
         e164=e164, international=phonenumbers.format_number(number, form.INTERNATIONAL), national=phonenumbers.format_number(number, form.NATIONAL),
     )  # fmt: skip
     if not root.data.get("valid"):
-        ctx.log("warn", tr("this number does not fit its country's numbering plan", "nomor ini tidak sesuai rencana penomoran negaranya"))
+        ctx.log("warn", tr("this number does not fit its country's numbering plan"))
     for name, url in search_links(number):
         ctx.add("external", name, root, kind="lookup", url=url)
     if key := ctx.key("numverify"):
@@ -111,6 +114,6 @@ async def phone(ctx: Context) -> None:
         if isinstance(found, dict):
             ctx.add("phone", ctx.target, source="numverify", live=found.get("valid"), line_type=found.get("line_type"), carrier=found.get("carrier") or None)
         else:
-            ctx.log("warn", tr(f"Numverify did not answer ({r.status or r.error})", f"Numverify tidak menjawab ({r.status or r.error})"))
-    ctx.log("info", tr("a number does not show who owns it or where they are; the links are for you to open", "nomor tidak menunjukkan pemilik atau lokasinya; tautan disediakan untuk Anda buka sendiri"))
+            ctx.log("warn", tr("Numverify did not answer ({status})", status=r.status or r.error))
+    ctx.log("info", tr("a number does not show who owns it or where they are; the links are for you to open"))
     ctx.note(", ".join(str(root.data[k]) for k in ("place", "carrier", "type") if root.data.get(k)))

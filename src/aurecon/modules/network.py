@@ -11,7 +11,7 @@ import re
 from typing import Any
 
 from aurecon.core.aio import Crew, pool
-from aurecon.core.i18n import T, tr
+from aurecon.core.i18n import T, number, tr
 from aurecon.core.models import Asset, Contact, Severity
 from aurecon.core.paths import package_data
 from aurecon.core.registry import module
@@ -69,8 +69,8 @@ async def cymru(ctx: Context, ip: str) -> dict[str, Any]:
 
 @module(
     "intel",
-    T("Address intelligence", "Intelijen alamat"),
-    T("Network, owner, location, CDN, ports and CVEs known to Shodan InternetDB", "Jaringan, pemilik, lokasi, CDN, port dan CVE yang dicatat Shodan InternetDB"),
+    T("Address intelligence"),
+    T("Network, owner, location, CDN, ports and CVEs known to Shodan InternetDB"),
     kinds=("web", "ip"),
     contact=Contact.PASSIVE,
 )
@@ -123,7 +123,7 @@ async def intel(ctx: Context) -> None:
         async for asset in ctx.each("ip", "dns", "resolve", "alive"):
             if ipaddress.ip_address(asset.value).is_global:
                 crew.start(one(len(crew), asset))
-    ctx.note(tr(f"{done} addresses, {edges} CDN", f"{done} alamat, {edges} CDN"))
+    ctx.note(tr("{count} addresses, {cdn} CDN", count=done, cdn=edges))
 
 
 def scannable(ctx: Context) -> tuple[list[tuple[str, str]], int]:
@@ -179,7 +179,7 @@ async def scan_ports(ctx: Context, targets: list[tuple[str, str]], ports: str, *
         if e["t"] == "port":
             found += 1
             service = e.get("service") or known_ports().get(e["port"], "")
-            facts = {k: e.get(k) for k in ("product", "version", "info", "banner", "title", "status", "tls", "tls_version")}
+            facts: dict[str, Any] = {k: e.get(k) for k in ("product", "version", "info", "banner", "title", "status", "tls", "tls_version")}
             parent = ctx.add("ip", e["ip"], None if ctx.root == f"ip:{e['ip']}" else ctx.root)
             asset = ctx.add("port", f"{e['ip']}:{e['port']}/tcp", parent, port=e["port"], service=service, guessed=not e.get("service") or None, confirmed=True, name=e.get("host"), **facts)
             asset.data["confirmed"] = True
@@ -187,17 +187,17 @@ async def scan_ports(ctx: Context, targets: list[tuple[str, str]], ports: str, *
                 ctx.add("tech", e["product"], asset, category="service", version=e.get("version"), evidence=f"{e['ip']}:{e['port']}")
             judge(ctx, asset)
         elif e["t"] == "progress":
-            ctx.progress(e["done"], e["total"], tr(f"{e['open']} open", f"{e['open']} terbuka"))
+            ctx.progress(e["done"], e["total"], tr("{count} open", count=e['open']))
         elif e["t"] in ("notice", "error"):
             ctx.log("warn", str(e.get("msg", "")))
-    ctx.note(tr(f"{found} open on {len(targets)} hosts", f"{found} terbuka di {len(targets)} host"))
+    ctx.note(tr("{count} open on {hosts} hosts", count=found, hosts=len(targets)))
     return found
 
 
 @module(
     "ports",
-    T("Open ports", "Port terbuka"),
-    T("TCP scan with service detection; leaves shared CDN addresses alone", "Pindai TCP dengan deteksi layanan; alamat CDN bersama tidak disentuh"),
+    T("Open ports"),
+    T("TCP scan with service detection; leaves shared CDN addresses alone"),
     kinds=("web", "ip"),
     contact=Contact.ACTIVE,
     after=("resolve", "intel"),
@@ -206,7 +206,7 @@ async def scan_ports(ctx: Context, targets: list[tuple[str, str]], ports: str, *
 async def ports(ctx: Context) -> None:
     targets, skipped = scannable(ctx)
     if skipped:
-        text = tr(f"{skipped} shared or unreachable addresses left out", f"{skipped} alamat bersama atau tidak terjangkau dilewati")
+        text = tr("{count} shared or unreachable addresses left out", count=skipped)
         ctx.log("info", text)
     chosen = port_list(ctx)
     if targets and chosen:
@@ -215,8 +215,8 @@ async def ports(ctx: Context) -> None:
 
 @module(
     "udp",
-    T("UDP services", "Layanan UDP"),
-    T("DNS, NTP, SNMP, NetBIOS, SSDP, mDNS, CoAP", "DNS, NTP, SNMP, NetBIOS, SSDP, mDNS, CoAP"),
+    T("UDP services"),
+    T("DNS, NTP, SNMP, NetBIOS, SSDP, mDNS, CoAP"),
     kinds=("web", "ip"),
     contact=Contact.ACTIVE,
     level=3,
@@ -233,7 +233,7 @@ async def scan_udp(ctx: Context, targets: list[tuple[str, str]]) -> None:
     async for e in ctx.engine.run("udp", {}, (ip for ip, _ in targets)):
         if e["t"] == "port":
             found += 1
-            detail = e.get("detail") if isinstance(e.get("detail"), dict) else {}
+            detail: dict[str, Any] = given if isinstance(given := e.get("detail"), dict) else {}
             service = e.get("service") or known_ports().get(e["port"], "")
             asset = ctx.add("port", f"{e['ip']}:{e['port']}/udp", f"ip:{e['ip']}", port=e["port"], service=service, confirmed=True, detail=detail, banner=e.get("banner"), info=e.get("info"))
             if not is_private_target(ctx.target):
@@ -243,13 +243,13 @@ async def scan_udp(ctx: Context, targets: list[tuple[str, str]]) -> None:
                     ctx.find("upnp-public", asset, detail.get("server", ""))
         elif e["t"] == "error":
             ctx.log("warn", str(e.get("msg", "")))
-    ctx.note(tr(f"{found} answered", f"{found} menjawab"))
+    ctx.note(tr("{count} answered", count=found))
 
 
 @module(
     "route",
-    T("Route", "Rute"),
-    T("The routers on the way to the target", "Router di jalur menuju target"),
+    T("Route"),
+    T("The routers on the way to the target"),
     kinds=("ip",),
     contact=Contact.LIGHT,
     level=2,
@@ -271,8 +271,8 @@ async def route(ctx: Context) -> None:
 
 @module(
     "alive",
-    T("Live hosts", "Host hidup"),
-    T("Ping sweep plus a few common ports", "Ping sweep ditambah beberapa port umum"),
+    T("Live hosts"),
+    T("Ping sweep plus a few common ports"),
     kinds=("net",),
     contact=Contact.ACTIVE,
     level=1,
@@ -280,7 +280,7 @@ async def route(ctx: Context) -> None:
 async def alive(ctx: Context) -> None:
     network = ipaddress.ip_network(ctx.target, strict=False)
     if network.num_addresses > 65536:
-        raise ValueError(tr("network larger than /16", "jaringan lebih besar dari /16"))
+        raise ValueError(tr("network larger than /16"))
     ips = [str(ip) for ip in network.hosts()] or [str(network.network_address)]
     ctx.progress(0, len(ips))
 
@@ -306,13 +306,13 @@ async def alive(ctx: Context) -> None:
 
     async for _ in pool(name, hosts, 40):
         pass
-    ctx.progress(len(ips), len(ips), tr(f"{len(hosts)} alive", f"{len(hosts)} hidup"))
+    ctx.progress(len(ips), len(ips), tr("{count} alive", count=len(hosts)))
 
 
 @module(
     "sweep",
-    T("Open ports", "Port terbuka"),
-    T("TCP scan of every live host", "Pindai TCP setiap host yang hidup"),
+    T("Open ports"),
+    T("TCP scan of every live host"),
     kinds=("net",),
     contact=Contact.ACTIVE,
     level=1,
@@ -327,23 +327,23 @@ async def sweep(ctx: Context) -> None:
 
 @module(
     "asn",
-    T("Autonomous system", "Autonomous system"),
-    T("Owner, announced networks and neighbours from RIPEstat and PeeringDB", "Pemilik, jaringan yang diumumkan, dan tetangga dari RIPEstat dan PeeringDB"),
+    T("Autonomous system"),
+    T("Owner, announced networks and neighbours from RIPEstat and PeeringDB"),
     kinds=("asn",),
     contact=Contact.PASSIVE,
 )
 async def asn(ctx: Context) -> None:
-    number = re.sub(r"\D", "", ctx.target)
+    asn = re.sub(r"\D", "", ctx.target)
     base = "https://stat.ripe.net/data"
 
     async def data(name: str) -> dict[str, Any]:
-        r = await ctx.http.api(f"{base}/{name}/data.json?resource=AS{number}&sourceapp=aurecon", retries=1, timeout=40)
+        r = await ctx.http.api(f"{base}/{name}/data.json?resource=AS{asn}&sourceapp=aurecon", retries=1, timeout=40)
         return (r.json() or {}).get("data") or {}
 
     overview, prefixes, peers, peering = await asyncio.gather(
-        data("as-overview"), data("announced-prefixes"), data("asn-neighbours"), ctx.http.api(f"https://www.peeringdb.com/api/net?asn={number}", retries=1)
+        data("as-overview"), data("announced-prefixes"), data("asn-neighbours"), ctx.http.api(f"https://www.peeringdb.com/api/net?asn={asn}", retries=1)
     )
-    row = next(iter((peering.json() or {}).get("data") or []), {})
+    row: dict[str, Any] = next(iter((peering.json() or {}).get("data") or []), {})
     ctx.add(
         "asn", ctx.target, name=overview.get("holder"), announced=overview.get("announced"), website=row.get("website"),
         type=row.get("info_type"), traffic=row.get("info_traffic"), policy=row.get("policy_general"), exchanges=row.get("ix_count"), facilities=row.get("fac_count"),
@@ -355,12 +355,12 @@ async def asn(ctx: Context) -> None:
     for peer in sorted(peers.get("neighbours", ()), key=lambda p: -p.get("power", 0))[:60]:
         side = {"left": "upstream", "right": "downstream"}.get(peer.get("type", ""), "peer")
         ctx.add("record", f"AS{peer.get('asn')} {side}", ctx.root, type="PEER", power=peer.get("power"))
-    ctx.note(tr(f"{len(listed)} networks, {total:,} IPv4 addresses", f"{len(listed)} jaringan, {total:,} alamat IPv4"))
+    ctx.note(tr("{count} networks, {total} IPv4 addresses", count=number(len(listed)), total=number(total)))
 
 
 @module(
     "netinfo",
-    T("Network owner", "Pemilik jaringan"),
+    T("Network owner"),
     kinds=("net",),
     contact=Contact.PASSIVE,
 )

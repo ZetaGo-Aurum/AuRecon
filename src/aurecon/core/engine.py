@@ -195,8 +195,8 @@ class Engine:
                 async for item in urls:
                     yield job(item)
             else:
-                for item in urls:
-                    yield job(item)
+                for one in urls:
+                    yield job(one)
 
         if native:
             async for event in self.run("http", base, jobs()):

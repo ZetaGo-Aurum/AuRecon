@@ -58,8 +58,8 @@ async def ask(ctx: Context, site: Site, handle: str) -> bool | None:
 
 @module(
     "user",
-    T("Username", "Nama pengguna"),
-    T("Public profiles that carry this handle across many sites", "Profil publik yang memakai nama ini di banyak situs"),
+    T("Username"),
+    T("Public profiles that carry this handle across many sites"),
     kinds=("user",),
     contact=Contact.LIGHT,
 )
@@ -88,5 +88,5 @@ async def user(ctx: Context) -> None:
     for name, template in catalogue()["by_hand"].items():
         ctx.add("external", name, ctx.root, kind="lookup", url=address(template, handle))
     if silent:
-        ctx.log("info", tr(f"{len(silent)} sites gave no clear answer: {', '.join(sorted(silent))}", f"{len(silent)} situs tidak memberi jawaban jelas: {', '.join(sorted(silent))}"))
-    ctx.note(tr(f"{found} profiles on {len(sites) - len(silent)} sites that answered", f"{found} profil dari {len(sites) - len(silent)} situs yang menjawab"))
+        ctx.log("info", tr("{count} sites gave no clear answer: {names}", count=len(silent), names=', '.join(sorted(silent))))
+    ctx.note(tr("{count} profiles on {sites} sites that answered", count=found, sites=len(sites) - len(silent)))

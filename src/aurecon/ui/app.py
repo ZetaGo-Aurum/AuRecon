@@ -22,11 +22,11 @@ from textual.widgets.option_list import Option
 from textual.widgets.tree import TreeNode
 
 from aurecon import guide
-from aurecon.core import profiles
-from aurecon.core.config import CHOICES, SETTINGS, Config, ConfigError
+from aurecon.core import laws, profiles, region
+from aurecon.core.config import CHOICES, SETTINGS, Config, ConfigError, choice
 from aurecon.core.findings import CATALOGUE, describe
-from aurecon.core.i18n import set_language, tr
-from aurecon.core.legal import NOTICE
+from aurecon.core.i18n import offer, set_language, tr
+from aurecon.core.legal import NOTICE, law
 from aurecon.core.models import KINDS, Asset, Finding, ModuleState, ScanResult, Severity
 from aurecon.core.plan import KINDS as TARGETS
 from aurecon.core.plan import Plan
@@ -39,10 +39,11 @@ from aurecon.report import export
 from aurecon.report.tree import Node, build
 from aurecon.report.view import subject, where
 from aurecon.report.words import STATUS_NAMES, facts, kind_name, number, summary
-from aurecon.ui.render import badge, counts, grade, severity_counts
+from aurecon.ui.render import badge, counts, grade, law_text, severity_counts
 from aurecon.ui.theme import GOOD, PALETTES, SEVERITY_COLORS, Palette, banner, glyphs, rich_theme
 
 SHOWN = 400  # children per branch and rows per table; more only slow the screen down
+AGAIN = "again"  # what the app returns when it wants to be started anew, in another language
 
 
 def textual_theme(p: Palette) -> Theme:
@@ -64,7 +65,7 @@ class Ask(ModalScreen[bool]):
     def __init__(self, title: str, text: str, yes: str = "", no: str = "") -> None:
         super().__init__()
         self.heading, self.text = title, text
-        self.yes, self.no = yes or tr("Yes", "Ya"), no or tr("No", "Tidak")
+        self.yes, self.no = yes or tr("Yes"), no or tr("No")
 
     def compose(self) -> ComposeResult:
         with Vertical(classes="dialog"):
@@ -89,7 +90,7 @@ class Ask(ModalScreen[bool]):
 class Details(ModalScreen[None]):
     """Everything about one thing, for screens too small to show it beside the list."""
 
-    BINDINGS: ClassVar[list[BindingType]] = [Binding("escape,enter,q", "app.pop_screen", tr("Close", "Tutup"))]
+    BINDINGS: ClassVar[list[BindingType]] = [Binding("escape,enter,q", "app.pop_screen", tr("Close"))]
 
     def __init__(self, content: Text) -> None:
         super().__init__()
@@ -100,7 +101,7 @@ class Details(ModalScreen[None]):
             with VerticalScroll(can_focus=True):
                 yield Static(self.content)
             with Horizontal(classes="row"):
-                yield Button(tr("Close", "Tutup"), classes="-main")
+                yield Button(tr("Close"), classes="-main")
 
     @on(Button.Pressed)
     def close(self) -> None:
@@ -110,7 +111,7 @@ class Details(ModalScreen[None]):
 class SaveReport(ModalScreen[str]):
     """Which kind of report, and where."""
 
-    BINDINGS: ClassVar[list[BindingType]] = [Binding("escape", "dismiss('')", tr("Cancel", "Batal"))]
+    BINDINGS: ClassVar[list[BindingType]] = [Binding("escape", "dismiss('')", tr("Cancel"))]
 
     def __init__(self, stem: str) -> None:
         super().__init__()
@@ -118,12 +119,12 @@ class SaveReport(ModalScreen[str]):
 
     def compose(self) -> ComposeResult:
         with Vertical(classes="dialog"):
-            yield Static(Text(tr("Write a report", "Tulis laporan")), classes="title")
+            yield Static(Text(tr("Write a report")), classes="title")
             yield OptionList(*(Option(Text.assemble((f"{name:<6}", "bold"), f" {about}"), id=name) for name, (_, about) in export.FORMATS.items()))
             yield Input(f"{self.stem}.html", id="file")
             with Horizontal(classes="row"):
-                yield Button(tr("Write", "Tulis"), id="write", classes="-main")
-                yield Button(tr("Cancel", "Batal"), id="cancel")
+                yield Button(tr("Write"), id="write", classes="-main")
+                yield Button(tr("Cancel"), id="cancel")
 
     @on(OptionList.OptionHighlighted)
     def choose(self, event: OptionList.OptionHighlighted) -> None:
@@ -146,10 +147,11 @@ class SaveReport(ModalScreen[str]):
 
 class Home(Screen[None]):
     BINDINGS: ClassVar[list[BindingType]] = [
-        Binding("f1", "app.guide", tr("Guide", "Panduan")),
-        Binding("f2", "app.settings", tr("Settings", "Pengaturan")),
-        Binding("delete", "delete", tr("Delete scan", "Hapus pemindaian")),
-        Binding("ctrl+q", "app.quit", tr("Quit", "Keluar")),
+        Binding("f1", "app.guide", tr("Guide")),
+        Binding("f2", "app.settings", tr("Settings")),
+        Binding("f3", "app.laws", tr("Laws")),
+        Binding("delete", "delete", tr("Delete scan")),
+        Binding("ctrl+q", "app.quit", tr("Quit")),
     ]
 
     def __init__(self, target: str = "", profile: str = "") -> None:
@@ -161,27 +163,31 @@ class Home(Screen[None]):
     def compose(self) -> ComposeResult:
         with Vertical(id="home"):
             yield Static(id="tile")
-            yield Input(self.first, placeholder=tr("example.com, 8.8.8.8, +62812..., name@mail.com, @username, file", "example.com, 8.8.8.8, +62812..., nama@mail.com, @username, berkas"), id="target")
+            yield Static(id="offer")
+            yield Input(self.first, placeholder=tr("example.com, 8.8.8.8, +62812..., name@mail.com, @username, file"), id="target")
             yield Static(id="hint")
             with RadioSet(id="depth"):
                 for p in PROFILES.values():
                     yield RadioButton(f"{p.karat}K {p.title}", value=p is self.depth, id=f"depth-{p.name}")
             yield Static(id="about")
             with Horizontal(id="actions"):
-                yield Button(tr("Scan", "Pindai"), id="go", classes="-main")
+                yield Button(tr("Scan"), id="go", classes="-main")
                 yield Button("WiFi", id="wifi")
-                yield Button(tr("My network", "Jaringan saya"), id="lan")
-                yield Button(tr("Practice site", "Situs latihan"), id="demo")
-            yield Static(Text(tr("Recent scans", "Pemindaian terakhir")), id="recent-title")
+                yield Button(tr("My network"), id="lan")
+                yield Button(tr("Practice site"), id="demo")
+            yield Static(Text(tr("Recent scans")), id="recent-title")
             yield DataTable(id="recent", cursor_type="row")
         yield Footer()
 
     def on_mount(self) -> None:
         table = self.query_one("#recent", DataTable)
-        for title in (tr("When", "Waktu"), "Target", tr("Depth", "Kedalaman"), tr("Score", "Skor"), tr("Findings", "Temuan")):
+        for title in (tr("When"), tr("Target"), tr("Depth"), tr("Score"), tr("Findings")):
             table.add_column(title)
         self.query_one("#target").focus()
         self.explain()
+        text = "" if Config.load().chosen("general.language") else offer("F2")
+        self.query_one("#offer", Static).update(Text(text))
+        self.query_one("#offer").display = bool(text)
 
     def on_screen_resume(self) -> None:
         self.refresh_recent()
@@ -198,7 +204,7 @@ class Home(Screen[None]):
         table.clear()
         for screen in self.app.open_scans():  # type: ignore[attr-defined]
             r = screen.result
-            table.add_row(Text(tr("running", "berjalan"), "bold"), Text(r.target if r.target != "local" else r.kind), r.profile, "", severity_counts(r), key=r.id)
+            table.add_row(Text(tr("running"), "bold"), Text(r.target if r.target != "local" else r.kind), r.profile, "", severity_counts(r), key=r.id)
         for row in Store().list(limit=50):
             marks = Text()
             for level in sorted(Severity, reverse=True):
@@ -212,7 +218,7 @@ class Home(Screen[None]):
         text = self.query_one("#target", Input).value.strip()
         hint.remove_class("-wrong")
         if not text:
-            hint.update(Text(tr("The type of target is recognised by itself.", "Jenis target dikenali sendiri.")))
+            hint.update(Text(tr("The type of target is recognised by itself.")))
             return
         try:
             plan = Plan.make(text, self.depth)
@@ -220,9 +226,9 @@ class Home(Screen[None]):
             hint.update(Text(str(e)))
             hint.add_class("-wrong")
             return
-        note = f"{TARGETS[plan.target.kind]} · {len(plan.modules())} {tr('modules', 'modul')}"
+        note = f"{TARGETS[plan.target.kind]} · {len(plan.modules())} {tr('modules')}"
         if plan.needs_permission:
-            note += " · " + tr("will ask for your permission", "akan meminta izin Anda")
+            note += " · " + tr("will ask for your permission")
         hint.update(Text(note))
 
     @on(Input.Changed, "#target")
@@ -261,17 +267,19 @@ class Home(Screen[None]):
             return
         cfg = Config.load()
         if not cfg.get("legal.accepted"):
-            if not await self.app.push_screen_wait(Ask(tr("Before you start", "Sebelum mulai"), str(NOTICE), tr("I agree", "Saya setuju"), tr("Cancel", "Batal"))):
+            more = tr("The laws of other countries: {command}", command="F3")
+            if not await self.app.push_screen_wait(Ask(tr("Before you start"), "\n\n".join(x for x in (str(NOTICE), law(cfg), more) if x), tr("I agree"), tr("Cancel"))):
                 return
             cfg.set("legal.accepted", True)
             cfg.save()
         if plan.needs_permission:
-            if await self.app.push_screen_wait(Ask(tr("Permission", "Izin"), f"{plan.question}\n\n" + tr("Without it the scan stays an ordinary visit.", "Tanpa izin, pemindaian tetap berupa kunjungan biasa."), tr("Yes, I may", "Ya, saya boleh"), tr("No", "Tidak"))):
+            text = "\n\n".join(x for x in (plan.question, law(cfg, plan.target), tr("Without it the scan stays an ordinary visit.")) if x)
+            if await self.app.push_screen_wait(Ask(tr("Permission"), text, tr("Yes, I may"), tr("No"))):
                 plan.allow("asked")
             else:
                 plan.soften()
         if not plan.modules():
-            self.notify(tr("Nothing is left to run at this depth without permission.", "Tidak ada yang bisa dijalankan pada kedalaman ini tanpa izin."), severity="warning", markup=False)
+            self.notify(tr("Nothing is left to run at this depth without permission."), severity="warning", markup=False)
             return
         self.app.show_scan(ScanScreen(scan=plan.scan(cfg)))  # type: ignore[attr-defined]
 
@@ -286,7 +294,7 @@ class Home(Screen[None]):
             return
         ref = str(table.coordinate_to_cell_key(table.cursor_coordinate).row_key.value)
         found = Store().load(ref)
-        if found and await self.app.push_screen_wait(Ask(tr("Delete scan", "Hapus pemindaian"), f"{found.target}  {time.strftime('%Y-%m-%d %H:%M', time.localtime(found.started))}", tr("Delete", "Hapus"), tr("Keep", "Simpan"))):
+        if found and await self.app.push_screen_wait(Ask(tr("Delete scan"), f"{found.target}  {time.strftime('%Y-%m-%d %H:%M', time.localtime(found.started))}", tr("Delete"), tr("Keep"))):
             Store().delete(ref)
             self.refresh_recent()
 
@@ -342,7 +350,7 @@ class Structure(Tree[Node]):
         wanted = branch.data.children[:limit]
         rest = len(branch.data.children) - len(wanted)
         if rest:
-            wanted = [*wanted, Node(tr(f"… {number(rest)} more, press Enter", f"… {number(rest)} lagi, tekan Enter"), "more")]
+            wanted = [*wanted, Node(tr("… {count} more, press Enter", count=number(rest)), "more")]
         ids = [self.identity(n) for n in wanted]
         keep = set(ids)
         for child in list(branch.children):
@@ -417,12 +425,12 @@ class Modules(DataTable[Any]):
 
 class ScanScreen(Screen[None]):
     BINDINGS: ClassVar[list[BindingType]] = [
-        Binding("escape", "back", tr("Home", "Beranda")),
-        Binding("r", "report", tr("Report", "Laporan")),
-        Binding("slash", "filter", tr("Filter", "Saring")),
-        Binding("s", "skip", tr("Skip module", "Lewati modul")),
-        Binding("c", "stop", tr("Stop", "Berhenti")),
-        Binding("a", "again", tr("Scan again", "Pindai ulang")),
+        Binding("escape", "back", tr("Home")),
+        Binding("r", "report", tr("Report")),
+        Binding("slash", "filter", tr("Filter")),
+        Binding("s", "skip", tr("Skip module")),
+        Binding("c", "stop", tr("Stop")),
+        Binding("a", "again", tr("Scan again")),
         *(Binding(str(i), f"tab('{name}')", show=False) for i, name in enumerate(("structure", "found", "things", "work", "journal"), 1)),
     ]
 
@@ -453,16 +461,16 @@ class ScanScreen(Screen[None]):
                 yield Modules("modules-side")
             with Vertical():
                 with TabbedContent(id="tabs", initial="structure"):
-                    with TabPane(tr("Structure", "Struktur"), id="structure"):
+                    with TabPane(tr("Structure"), id="structure"):
                         yield Structure(self.palette)
-                    with TabPane(tr("Findings", "Temuan"), id="found"):
+                    with TabPane(tr("Findings"), id="found"):
                         yield DataTable(id="findings", cursor_type="row")
-                    with TabPane(tr("Assets", "Aset"), id="things"):
+                    with TabPane(tr("Assets"), id="things"):
                         with Horizontal(id="filter-row"):
-                            yield Select[str]([], id="kinds", prompt=tr("All kinds", "Semua jenis"))
-                            yield Input(placeholder=tr("Filter by text", "Saring dengan teks"), id="filter")
+                            yield Select[str]([], id="kinds", prompt=tr("All kinds"))
+                            yield Input(placeholder=tr("Filter by text"), id="filter")
                         yield DataTable(id="assets", cursor_type="row")
-                    with TabPane(tr("Modules", "Modul"), id="work"):
+                    with TabPane(tr("Modules"), id="work"):
                         yield Modules("modules-tab")
                     with TabPane("Log", id="journal"):
                         yield RichLog(id="log", wrap=True, max_lines=5000)
@@ -472,11 +480,11 @@ class ScanScreen(Screen[None]):
 
     def on_mount(self) -> None:
         table = self.query_one("#findings", DataTable)
-        table.add_column(tr("Severity", "Tingkat"))
-        table.add_column(tr("Finding", "Temuan"))
-        table.add_column(tr("Where", "Di mana"))
+        table.add_column(tr("Severity"))
+        table.add_column(tr("Finding"))
+        table.add_column(tr("Where"))
         table = self.query_one("#assets", DataTable)
-        for title in (tr("Kind", "Jenis"), tr("Asset", "Aset"), tr("What it is", "Keterangan")):
+        for title in (tr("Kind"), tr("Asset"), tr("What it is")):
             table.add_column(title)
         if self.scan:
             self.scan.listeners.append(self.heard)
@@ -501,11 +509,11 @@ class ScanScreen(Screen[None]):
         try:
             Store().save(self.result)
         except Exception as e:
-            self.notify(f"{tr('Not saved', 'Tidak tersimpan')}: {e}", severity="error", markup=False)
+            self.notify(f"{tr('Not saved')}: {e}", severity="error", markup=False)
         self.draw(everything=True)
         found = self.result.severities()
         serious = found["critical"] + found["high"]
-        self.notify(tr(f"Finished: {len(self.result.findings)} findings, {serious} serious. Press r for a report.", f"Selesai: {len(self.result.findings)} temuan, {serious} serius. Tekan r untuk laporan."), title=self.result.target, markup=False)
+        self.notify(tr("Finished: {count} findings, {serious} serious. Press r for a report.", count=len(self.result.findings), serious=serious), title=self.result.target, markup=False)
 
     def beat(self) -> None:
         if self.running and self.is_current:
@@ -556,7 +564,7 @@ class ScanScreen(Screen[None]):
         for f in shown[: SHOWN * 5]:
             table.add_row(badge(f.severity), Text(describe(f)[0]), Text(where(f, self.result), self.palette.muted), key="\0".join(f.key))
         table.move_cursor(row=min(cursor, max(0, table.row_count - 1)))
-        self.query_one("#tabs", TabbedContent).get_tab("found").label = f"{tr('Findings', 'Temuan')} {len(shown)}"
+        self.query_one("#tabs", TabbedContent).get_tab("found").label = f"{tr('Findings')} {len(shown)}"
 
     def draw_assets(self) -> None:
         kinds = self.query_one("#kinds", Select)
@@ -589,7 +597,7 @@ class ScanScreen(Screen[None]):
         text = Text.assemble((kind_name(a.kind) + " ", self.palette.metal), (a.value, "bold"))
         for name, value in facts(a, 1000):
             text.append(f"\n{name}: ", self.palette.muted).append(value)
-        text.append("\n" + tr("source: ", "sumber: "), self.palette.muted).append(", ".join(sorted(a.sources)))
+        text.append("\n" + tr("source: "), self.palette.muted).append(", ".join(sorted(a.sources)))
         for f in self.result.sorted_findings():
             if f.asset == a.key:
                 text.append("\n").append_text(badge(f.severity)).append(" " + describe(f)[0])
@@ -599,8 +607,8 @@ class ScanScreen(Screen[None]):
         title, about, fix = describe(f)
         text = Text.assemble(badge(f.severity), " ", (title, "bold"), ("\n" + (where(f, self.result) or self.result.target), self.palette.muted))
         if f.evidence:
-            text.append("\n" + tr("Evidence: ", "Bukti: "), self.palette.metal).append(f.evidence)
-        text.append(f"\n\n{about}\n\n").append(tr("Fix: ", "Perbaikan: "), self.palette.metal).append(fix)
+            text.append("\n" + tr("Evidence: "), self.palette.metal).append(f.evidence)
+        text.append(f"\n\n{about}\n\n").append(tr("Fix: "), self.palette.metal).append(fix)
         entry = CATALOGUE.get(f.id)
         if entry and (entry.cwe or entry.ref):
             text.append("\n" + "  ".join(x for x in (f"CWE-{entry.cwe}" if entry.cwe else "", entry.ref) if x), self.palette.muted)
@@ -635,10 +643,10 @@ class ScanScreen(Screen[None]):
         if n is None:
             return
         asset = self.result.assets.get(n.key)
-        self.tell(self.about_asset(asset) if asset else Text.assemble((n.label, "bold"), f"  {n.note}  " if n.note else "  ", (tr(f"{n.size} assets below", f"{n.size} aset di bawahnya"), self.palette.muted)))
+        self.tell(self.about_asset(asset) if asset else Text.assemble((n.label, "bold"), f"  {n.note}  " if n.note else "  ", (tr("{count} assets below", count=n.size), self.palette.muted)))
 
     def _finding(self, key: str) -> Finding | None:
-        return self.result.findings.get(tuple(key.split("\0")))  # type: ignore[call-overload,no-any-return]
+        return self.result.findings.get(tuple(key.split("\0")))  # type: ignore[arg-type]
 
     @on(DataTable.RowHighlighted, "#findings")
     def finding_shown(self, event: DataTable.RowHighlighted) -> None:
@@ -692,7 +700,7 @@ class ScanScreen(Screen[None]):
             name = max(busy, key=lambda m: m.elapsed).name if busy else ""
         if name:
             self.scan.skip_module(name)
-            self.notify(tr(f"Skipped {name}", f"{name} dilewati"), markup=False)
+            self.notify(tr("Skipped {name}", name=name), markup=False)
 
     def action_stop(self) -> None:
         if self.running and self.scan:
@@ -715,18 +723,18 @@ class ScanScreen(Screen[None]):
         except OSError as e:
             self.notify(str(e), severity="error", markup=False)
             return
-        self.notify(str(path.absolute()), title=tr("Report written", "Laporan ditulis"), markup=False, timeout=10)
+        self.notify(str(path.absolute()), title=tr("Report written"), markup=False, timeout=10)
 
 
 # ---- settings and guide -------------------------------------------------------------
 
 
 class Settings(Screen[None]):
-    BINDINGS: ClassVar[list[BindingType]] = [Binding("ctrl+s", "save", tr("Save", "Simpan")), Binding("escape", "app.pop_screen", tr("Back", "Kembali"))]
+    BINDINGS: ClassVar[list[BindingType]] = [Binding("ctrl+s", "save", tr("Save")), Binding("escape", "app.pop_screen", tr("Back"))]
 
     def compose(self) -> ComposeResult:
         cfg = Config.load()
-        titles = {"general": tr("General", "Umum"), "scan": tr("Scanning", "Pemindaian"), "network": tr("Network", "Jaringan"), "keys": tr("API keys (optional, more sources)", "API key (opsional, menambah sumber)")}
+        titles = {"general": tr("General"), "scan": tr("Scanning"), "network": tr("Network"), "keys": tr("API keys (optional, for more sources)")}
         with VerticalScroll(id="settings"):
             section = ""
             for name, (default, about) in SETTINGS.items():
@@ -739,7 +747,7 @@ class Settings(Screen[None]):
                 yield Static(Text(str(about)), classes="about")
                 value, id = cfg.get(name), name.replace(".", "-")
                 if name in CHOICES:
-                    yield Select([(c, c) for c in CHOICES[name]], value=value, allow_blank=False, id=id)
+                    yield Select([(choice(name, c), c) for c in CHOICES[name]], value=value, allow_blank=False, id=id)
                 elif isinstance(default, bool):
                     yield Switch(value, id=id)
                 else:
@@ -748,6 +756,7 @@ class Settings(Screen[None]):
 
     def action_save(self) -> None:
         cfg = Config.load()
+        before = cfg.get("general.language")
         for name in SETTINGS:
             found = self.query(f"#{name.replace('.', '-')}")
             if not found:
@@ -766,13 +775,19 @@ class Settings(Screen[None]):
             return
         self.app.theme = str(cfg.get("general.theme"))
         self.app.console.push_theme(rich_theme(self.app.theme))
-        set_language(str(cfg.get("general.language")))
-        self.notify(tr("Saved. A new language shows after a restart.", "Tersimpan. Bahasa baru tampil setelah dibuka ulang."), markup=False)
+        if (wanted := cfg.get("general.language")) == before:
+            self.notify(tr("Saved."), markup=False)
+        elif self.app.open_scans():  # type: ignore[attr-defined]
+            self.notify(tr("Saved. The new language shows after a restart, because a scan is still running."), markup=False)
+        else:
+            set_language(str(wanted))
+            self.app.exit(AGAIN)
+            return
         self.app.pop_screen()
 
 
 class Guide(Screen[None]):
-    BINDINGS: ClassVar[list[BindingType]] = [Binding("escape,f1", "app.pop_screen", tr("Back", "Kembali"))]
+    BINDINGS: ClassVar[list[BindingType]] = [Binding("escape,f1", "app.pop_screen", tr("Back"))]
 
     def compose(self) -> ComposeResult:
         with Horizontal(id="guide-body"):
@@ -791,15 +806,76 @@ class Guide(Screen[None]):
         self.query_one("#page").focus()
 
 
+class Laws(Screen[None]):
+    """What the law says about all this, country by country."""
+
+    BINDINGS: ClassVar[list[BindingType]] = [Binding("escape,f3", "app.pop_screen", tr("Back")), Binding("slash", "search", tr("Filter"))]
+
+    def compose(self) -> ComposeResult:
+        yield Input(placeholder=tr("Country, continent, topic or any word"), id="law-filter")
+        yield DataTable(id="laws", cursor_type="row")
+        with VerticalScroll(id="law-detail", can_focus=False):
+            yield Static(id="law-text")
+        yield Static(Text(laws.about()), id="law-about")
+        yield Footer()
+
+    def on_mount(self) -> None:
+        self.query_one("#laws").focus()
+
+    @on(Resize)
+    @on(Input.Changed, "#law-filter")
+    def search(self) -> None:
+        """Without a word everything, and the user's own country first."""
+        text = self.query_one("#law-filter", Input).value.strip()
+        self.found = laws.find(text)
+        if not text:
+            own = laws.of_country(region.home(Config.load()))
+            self.found = [*own, *(x for _, places in laws.grouped(self.found) for _, items in places for x in items if x not in own)]
+        table, topic = self.query_one("#laws", DataTable), laws.topic(text)
+        table.clear(columns=True)
+        room = self.app.size.width - 10
+        first, last = (24, 30) if room > 84 else (max(12, room * 3 // 10), 0)
+        widths = (first, room - first - last, last)
+        for title, width in zip((tr("Country or region"), tr("Law"), tr("Articles")), widths, strict=True):
+            if width:
+                head = Text(title)
+                head.truncate(width, overflow="ellipsis")
+                table.add_column(head, width=width)
+        for i, x in enumerate(self.found):
+            cells = [Text(t) for t, width in zip((laws.place_name(x.place), x.name, x.short(topic)), widths, strict=True) if width]
+            for cell, width in zip(cells, widths, strict=False):
+                cell.truncate(width, overflow="ellipsis")
+            table.add_row(*cells, key=str(i))
+        code = laws.country(text)
+        self.query_one("#law-text", Static).update(Text(tr("no entry for {country} yet; the treaties are under: {command}", country=laws.place_name(code), command="world") if code and not self.found else ""))
+
+    @on(DataTable.RowHighlighted, "#laws")
+    def show(self, event: DataTable.RowHighlighted) -> None:
+        x = self.found[int(str(event.row_key.value))]
+        self.query_one("#law-text", Static).update(Text.assemble((laws.place_name(x.place), "au"), "\n").append_text(law_text(x)))
+        self.query_one("#law-detail").scroll_home(animate=False)
+
+    @on(DataTable.RowSelected, "#laws")
+    def open(self, event: DataTable.RowSelected) -> None:
+        self.app.push_screen(Details(law_text(self.found[int(str(event.row_key.value))])))
+
+    @on(Input.Submitted, "#law-filter")
+    def into(self) -> None:
+        self.query_one("#laws").focus()
+
+    def action_search(self) -> None:
+        self.query_one("#law-filter").focus()
+
+
 # ---- application --------------------------------------------------------------------
 
 
-class AuReconApp(App[None]):
+class AuReconApp(App[str]):
     TITLE = "AuRecon"
     CSS_PATH = "app.tcss"
     ENABLE_COMMAND_PALETTE = False
     HORIZONTAL_BREAKPOINTS: ClassVar[list[tuple[int, str]]] = [(0, "-narrow"), (84, "-wide")]
-    BINDINGS: ClassVar[list[BindingType]] = [Binding("ctrl+q", "quit", tr("Quit", "Keluar"), show=False, priority=True), Binding("ctrl+c", "quit", show=False)]
+    BINDINGS: ClassVar[list[BindingType]] = [Binding("ctrl+q", "quit", tr("Quit"), show=False, priority=True), Binding("ctrl+c", "quit", show=False)]
 
     def __init__(self, target: str = "", profile: str = "") -> None:
         super().__init__()
@@ -832,7 +908,8 @@ class AuReconApp(App[None]):
     def leave_scan(self, screen: ScanScreen) -> None:
         """A running scan goes on in the background; a finished one is put away."""
         self.pop_screen()
-        if not screen.running and self.scans.pop(screen.result.id, None):
+        if not screen.running and screen.result.id in self.scans:
+            del self.scans[screen.result.id]
             self.uninstall_screen(screen)
 
     def repeat(self, target: str, profile: str, screen: ScanScreen) -> None:
@@ -853,6 +930,9 @@ class AuReconApp(App[None]):
 
     def action_settings(self) -> None:
         self.push_screen(Settings())
+
+    def action_laws(self) -> None:
+        self.push_screen(Laws())
 
     async def on_unmount(self) -> None:
         running = [s for s in self.scans.values() if s.running and s.scan]

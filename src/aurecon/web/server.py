@@ -38,10 +38,10 @@ from starlette.routing import Route
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from aurecon import DEFAULT_PORT, __version__, guide
-from aurecon.core import doctor, paths, profiles
-from aurecon.core.config import CHOICES, SETTINGS, Config, ConfigError
-from aurecon.core.i18n import language, tr
-from aurecon.core.legal import NOTICE
+from aurecon.core import doctor, laws, paths, profiles, region
+from aurecon.core.config import CHOICES, SETTINGS, Config, ConfigError, choice
+from aurecon.core.i18n import LANGUAGES, language, set_language, tr
+from aurecon.core.legal import NOTICE, law
 from aurecon.core.models import ScanResult
 from aurecon.core.plan import KINDS, Plan, read_options
 from aurecon.core.profiles import PROFILES
@@ -49,7 +49,7 @@ from aurecon.core.registry import load
 from aurecon.core.scan import Scan
 from aurecon.core.store import Store, diff
 from aurecon.core.targets import TargetError
-from aurecon.report import export
+from aurecon.report import export, html
 from aurecon.report.tree import build
 from aurecon.report.view import details, moment, row, subject, table, view
 from aurecon.report.words import SEVERITY_NAMES
@@ -121,7 +121,7 @@ class Guard:
         if scheme.lower() == "bearer" and self.same(bearer.strip(), self.token):
             return None
         if not self.same(request.cookies.get(cookie, ""), self.session):
-            return login() if request.url.path == "/" else JSONResponse({"error": tr("not signed in; open the address shown in the terminal", "belum masuk; buka alamat yang tampil di terminal")}, 401)
+            return login() if request.url.path == "/" else JSONResponse({"error": tr("not signed in; open the address shown in the terminal")}, 401)
         if request.method not in ("GET", "HEAD"):
             origin = request.headers.get("origin")
             if request.headers.get("x-aurecon") != "1" or (origin and urlsplit(origin).netloc != host):
@@ -134,12 +134,12 @@ class Guard:
 
 
 def login(wrong: bool = False) -> Response:
-    text = tr("Paste the token from the terminal where <code>aurecon serve</code> runs.", "Tempel token dari terminal tempat <code>aurecon serve</code> berjalan.")
-    bad = f'<p class="wrong" role="alert">{tr("That token is not right.", "Token itu tidak benar.")}</p>' if wrong else ""
-    page = f"""<!doctype html><html lang="{language()}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+    text = tr("Paste the token from the terminal where <code>aurecon serve</code> runs.")
+    bad = f'<p class="wrong" role="alert">{tr("That token is not right.")}</p>' if wrong else ""
+    page = f"""<!doctype html><html {html.root()}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AuRecon</title><style>{css(str(Config.load().get("general.theme")))}{(STATIC / "app.css").read_text("utf-8")}</style></head>
 <body><main class="login"><p class="mark" aria-hidden="true"><b>Au</b></p><h1>AuRecon</h1><p>{text}</p>{bad}
-<form action="/" method="get"><input name="token" type="password" aria-label="Token" autocomplete="off" autofocus required><button class="main">{tr("Open", "Buka")}</button></form></main></body></html>"""
+<form action="/" method="get"><input name="token" type="password" aria-label="{tr("Token")}" autocomplete="off" autofocus required><button class="main">{tr("Open")}</button></form></main></body></html>"""
     return HTMLResponse(page, 401, {"content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"})
 
 
@@ -170,7 +170,7 @@ class Desk:
         if ref not in self.shelf:
             found = Store().load(ref) if re.fullmatch(r"[0-9a-f]{12}", ref) else None
             if found is None:
-                raise refuse(tr("no such scan", "pemindaian tidak ada"), 404)
+                raise refuse(tr("no such scan"), 404)
             while len(self.shelf) >= 4:
                 self.shelf.pop(next(iter(self.shelf)))
             self.shelf[ref] = found
@@ -178,7 +178,7 @@ class Desk:
 
     def begin(self, scan: Scan, upload: Path | None = None) -> str:
         if len(self.runs) >= MOST_RUNNING:
-            raise refuse(tr(f"{MOST_RUNNING} scans are already running", f"sudah ada {MOST_RUNNING} pemindaian berjalan"), 429)
+            raise refuse(tr("{count} scans are already running", count=MOST_RUNNING), 429)
         run = Run(scan, asyncio.create_task(self.work(scan, upload)))
         self.runs[scan.result.id] = run
 
@@ -216,7 +216,8 @@ class Desk:
 
     async def index(self, request: Request) -> Response:
         page = (STATIC / "index.html").read_text("utf-8")
-        return HTMLResponse(page.replace('lang="en"', f'lang="{language()}"'))
+        words = html.words(language=language(), languages=[[code, x.name] for code, x in LANGUAGES.items()])
+        return HTMLResponse(page.replace('lang="en"', html.root()).replace("<!-- words -->", words))
 
     async def theme(self, request: Request) -> Response:
         return Response(css(str(Config.load().get("general.theme"))), media_type="text/css")
@@ -278,11 +279,11 @@ class Desk:
     def plan(self, data: dict[str, Any]) -> Plan:
         profile = profiles.find(str(data.get("profile") or Config.load().get("scan.profile")))
         if profile is None:
-            raise refuse(tr("unknown depth", "kedalaman tidak dikenal"))
+            raise refuse(tr("unknown depth"))
         options = read_options({"header": self.words(data, "header"), "include": self.words(data, "include"), "exclude": self.words(data, "exclude"), "ports": str(data.get("ports") or "")})
         plan = Plan.make(str(data.get("target") or ""), profile, kind=str(data.get("kind") or ""), only=self.words(data, "only"), also=self.words(data, "also"), skip=self.words(data, "skip"), options=options)
         if plan.target.kind == "file":
-            raise TargetError(tr("choose the file with the file button", "pilih berkas lewat tombol berkas"))
+            raise TargetError(tr("choose the file with the file button"))
         return plan
 
     async def detect(self, request: Request) -> Response:
@@ -306,13 +307,13 @@ class Desk:
             return halt
         if plan.needs_permission:
             if data.get("permission") not in ("yes", "no"):
-                return JSONResponse({"ask": "permission", "title": tr("Permission", "Izin"), "text": plan.question, "yes": tr("Yes, I may", "Ya, saya boleh"), "no": tr("No, visit only", "Tidak, kunjungan biasa saja")}, 428)
+                return JSONResponse({"ask": "permission", "title": tr("Permission"), "text": plan.question, "law": law(cfg, plan.target), "yes": tr("Yes, I may"), "no": tr("No, visit only")}, 428)
             if data["permission"] == "yes":
                 plan.allow("web")
             else:
                 plan.soften()
         if not plan.modules():
-            raise refuse(tr("Nothing is left to run at this depth without permission.", "Tidak ada yang bisa dijalankan pada kedalaman ini tanpa izin."))
+            raise refuse(tr("Nothing is left to run at this depth without permission."))
         return JSONResponse({"id": self.begin(plan.scan(cfg))}, 201)
 
     @staticmethod
@@ -320,7 +321,7 @@ class Desk:
         if cfg.get("legal.accepted"):
             return None
         if data.get("agreed") is not True:
-            return JSONResponse({"ask": "agreed", "title": tr("Before you start", "Sebelum mulai"), "text": str(NOTICE), "yes": tr("I agree", "Saya setuju"), "no": tr("Cancel", "Batal")}, 428)
+            return JSONResponse({"ask": "agreed", "title": tr("Before you start"), "text": str(NOTICE), "law": law(cfg), "yes": tr("I agree"), "no": tr("Cancel")}, 428)
         stored = Config.load()
         stored.set("legal.accepted", True)
         stored.save()
@@ -338,7 +339,7 @@ class Desk:
                 async for part in request.stream():
                     size += len(part)
                     if size > MOST_UPLOAD:
-                        raise refuse(tr("file larger than 128 MB", "berkas lebih besar dari 128 MB"), 413)
+                        raise refuse(tr("file larger than 128 MB"), 413)
                     out.write(part)
             plan = Plan.make(str(path), PROFILES["standard"], kind="file")
             return JSONResponse({"id": self.begin(plan.scan(), path)}, 201)
@@ -398,7 +399,7 @@ class Desk:
         r = self.result(request.path_params["id"])
         a = r.assets.get(request.query_params.get("key", ""))
         if a is None:
-            raise refuse(tr("no such asset", "aset tidak ada"), 404)
+            raise refuse(tr("no such asset"), 404)
         return JSONResponse(details(r, a))
 
     async def shot(self, request: Request) -> Response:
@@ -406,14 +407,14 @@ class Desk:
         path = Path(str(a.data.get("screenshot", ""))) if a else Path()
         folder = (paths.data_dir() / "shots").resolve()
         if path.suffix != ".png" or not path.resolve().is_relative_to(folder) or not path.is_file():
-            raise refuse(tr("no picture", "tidak ada gambar"), 404)
+            raise refuse(tr("no picture"), 404)
         return FileResponse(path, media_type="image/png")
 
     async def report(self, request: Request) -> Response:
         r = self.result(request.path_params["id"])
         fmt = request.path_params["fmt"]
         if fmt not in export.FORMATS:
-            raise refuse(tr("unknown report type", "jenis laporan tidak dikenal"), 404)
+            raise refuse(tr("'{name}': unknown report type; use {formats}", name=fmt, formats=", ".join(export.FORMATS)), 404)
         text = await asyncio.to_thread(export.FORMATS[fmt][0], r)
         safe = re.sub(r"[^A-Za-z0-9.\-]+", "-", r.target).strip("-.")[:60] or r.kind
         headers = {"content-disposition": f"attachment; filename*=UTF-8''{quote(f'aurecon-{safe}-{r.id[:6]}.{fmt}')}", "content-security-policy": "sandbox"}
@@ -432,7 +433,7 @@ class Desk:
     async def delete(self, request: Request) -> Response:
         ref = request.path_params["id"]
         if ref in self.runs:
-            raise refuse(tr("stop the scan first", "hentikan dulu pemindaiannya"), 409)
+            raise refuse(tr("stop the scan first"), 409)
         self.result(ref)
         self.shelf.pop(ref, None)
         await asyncio.to_thread(Store().delete, ref)
@@ -452,6 +453,8 @@ class Desk:
                     if cfg.set(name, value) == SETTINGS[name][0]:
                         cfg.unset(name)
                 await asyncio.to_thread(cfg.save)
+                if "general.language" in data:
+                    set_language(str(cfg.get("general.language")))
             except (ConfigError, OSError) as e:
                 raise refuse(e) from None
         out = []
@@ -463,7 +466,7 @@ class Desk:
                 out.append({"name": name, "about": str(about), "type": "key", "set": bool(value)})
             else:
                 kind = "choice" if name in CHOICES else "switch" if isinstance(default, bool) else "number" if isinstance(default, int) else "text"
-                out.append({"name": name, "about": str(about), "type": kind, "value": ", ".join(value) if isinstance(value, list) else value, "choices": CHOICES.get(name)})
+                out.append({"name": name, "about": str(about), "type": kind, "value": ", ".join(value) if isinstance(value, list) else value, "choices": [[c, choice(name, c)] for c in CHOICES.get(name, ())]})
         return JSONResponse(out)
 
     async def modules(self, request: Request) -> Response:
@@ -477,8 +480,23 @@ class Desk:
 
         text = guide.read(request.path_params["name"])
         if text is None:
-            raise refuse(tr("no such page", "halaman tidak ada"), 404)
+            raise refuse(tr("no such page"), 404)
         return JSONResponse({"html": MarkdownIt("commonmark", {"html": False}).enable("table").render(text)})
+
+    async def laws(self, request: Request) -> Response:
+        """Without a word everything, and the user's own country first."""
+        text = request.query_params.get("q", "").strip()
+        groups = laws.grouped(laws.find(text))
+        if not text and (own := laws.of_country(region.home(Config.load()))):
+            groups.insert(0, (tr("Your country"), [(laws.place_name(p), [x for x in own if x.place == p]) for p in dict.fromkeys(x.place for x in own)]))
+        code = laws.country(text)
+        missing = tr("no entry for {country} yet; the treaties are under: {command}", country=laws.place_name(code), command="world") if code else tr("Nothing matches.")
+
+        def one(x: laws.Law) -> dict[str, Any]:
+            other = x.title if x.name != x.title else x.english
+            return {"name": x.name, "other": other, "refs": x.refs(), "note": tr(x.note) if x.note else "", "url": x.url}
+
+        return JSONResponse({"about": laws.about(), "missing": missing, "groups": [{"name": name, "places": [{"name": p, "laws": [one(x) for x in items]} for p, items in places]} for name, places in groups]})
 
     async def doctor(self, request: Request) -> Response:
         return JSONResponse([{"name": c.name, "state": c.state, "text": c.text, "advice": c.advice} for c in await doctor.examine()])
@@ -523,6 +541,7 @@ def make_app(token: str, names: set[str] | None = None, desk: Desk | None = None
         ("/api/modules", d.modules, "GET"),
         ("/api/guide", d.guide, "GET"),
         ("/api/guide/{name}", d.topic, "GET"),
+        ("/api/laws", d.laws, "GET"),
         ("/api/doctor", d.doctor, "GET"),
     ]
     return Starlette(
@@ -564,12 +583,12 @@ def serve(host: str = "127.0.0.1", port: int | None = None, browse: bool = True,
     shown = "127.0.0.1" if address.is_unspecified or address.is_loopback else str(address)
     url = f"http://{f'[{shown}]' if ':' in shown else shown}:{chosen}/"
     screen = console(stderr=True, theme=str(Config.load().get("general.theme")))
-    screen.print(Text.assemble(("AuRecon ", "au.bright"), (tr("web interface", "antarmuka web"), "au"), "\n  ", (f"{url}?token={quote(token)}", "bold")), soft_wrap=True)
+    screen.print(Text.assemble(("AuRecon ", "au.bright"), (tr("web interface"), "au"), "\n  ", (f"{url}?token={quote(token)}", "bold")), soft_wrap=True)
     if address.is_loopback:
-        screen.print(Text("  " + tr("From another machine: ", "Dari mesin lain: ") + f"ssh -L {chosen}:127.0.0.1:{chosen} user@server", "dim"), soft_wrap=True)
+        screen.print(Text("  " + tr("From another machine: ") + f"ssh -L {chosen}:127.0.0.1:{chosen} user@server", "dim"), soft_wrap=True)
     else:
-        screen.print(Text("  " + tr("Open to the network, without encryption. Whoever has the token can start scans from this machine.", "Terbuka ke jaringan, tanpa enkripsi. Siapa pun yang punya token bisa memulai pemindaian dari mesin ini."), "sev.medium"), soft_wrap=True)
-    screen.print(Text("  " + tr("Ctrl+C stops it.", "Ctrl+C untuk berhenti."), "dim"))
+        screen.print(Text("  " + tr("Open to the network, without encryption. Whoever has the token can start scans from this machine."), "sev.medium"), soft_wrap=True)
+    screen.print(Text("  " + tr("Ctrl+C stops it."), "dim"))
     if browse:
         threading.Timer(0.8, open_url, (f"{url}?token={quote(token)}",)).start()
     config = uvicorn.Config(make_app(token, set(names)), log_level="error", access_log=False, server_header=False, timeout_graceful_shutdown=3)

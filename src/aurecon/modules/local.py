@@ -37,8 +37,8 @@ def networks(ifaces: list[dict[str, Any]]) -> list[ipaddress.IPv4Network]:
 
 @module(
     "lan",
-    T("Local network", "Jaringan lokal"),
-    T("Your interfaces, the gateway, and the devices sharing your network", "Antarmuka Anda, gateway, dan perangkat yang berbagi jaringan Anda"),
+    T("Local network"),
+    T("Your interfaces, the gateway, and the devices sharing your network"),
     kinds=("lan",),
     contact=Contact.PASSIVE,
 )
@@ -52,9 +52,9 @@ async def lan(ctx: Context) -> None:
         ctx.add("ip", ip, ctx.root, source="route", role="gateway")
     nets = networks(ifaces)
     if not nets:
-        ctx.note(tr("no local IPv4 network found", "tidak ada jaringan IPv4 lokal yang ditemukan"))
+        ctx.note(tr("no local IPv4 network found"))
         return
-    ctx.log("info", tr(f"local networks: {', '.join(map(str, nets))}", f"jaringan lokal: {', '.join(map(str, nets))}"))
+    ctx.log("info", tr("local networks: {networks}", networks=', '.join(map(str, nets))))
 
     # Who is around: the neighbour (ARP/NDP) table the system already holds, plus,
     # with permission, a quick ping and a few common ports.
@@ -100,14 +100,14 @@ async def lan(ctx: Context) -> None:
         targets = [(ip, str(facts.get("ptr") or "")) for ip, facts in live.items()]
         chosen = port_list(ctx) if ctx.options.get("ports") else (HOME_PORTS if ctx.profile.level < 3 else ",".join(map(str, known_ports())))
         await scan_ports(ctx, targets, chosen, timeout=1200)
-    ctx.note(tr(f"{len(ifaces)} interfaces, {len(live)} devices", f"{len(ifaces)} antarmuka, {len(live)} perangkat"))
+    ctx.note(tr("{count} interfaces, {devices} devices", count=len(ifaces), devices=len(live)))
 
 
 def mac_facts(address: str) -> dict[str, Any]:
     """What the 48 bits of a hardware address say by themselves."""
     digits = re.sub(r"[^0-9a-fA-F]", "", address).lower()
     if len(digits) != 12:
-        raise ValueError(tr("a MAC address has 12 hexadecimal digits", "alamat MAC terdiri dari 12 digit heksadesimal"))
+        raise ValueError(tr("a MAC address has 12 hexadecimal digits"))
     mac = ":".join(digits[i : i + 2] for i in range(0, 12, 2))
     first = int(digits[:2], 16)
     local = bool(first & 2)
@@ -116,9 +116,9 @@ def mac_facts(address: str) -> dict[str, Any]:
     return {
         "mac": mac,
         "vendor": "" if local else vendor(mac),
-        "assignment": tr("set by software; phones use random ones like this for privacy", "dibuat perangkat lunak; ponsel memakai alamat acak seperti ini demi privasi")
+        "assignment": tr("set by software; phones use random ones like this for privacy")
         if local
-        else tr("burned in by the maker", "ditanam oleh pabrik"),
+        else tr("burned in by the maker"),
         "scope": "broadcast" if digits == "f" * 12 else "multicast" if first & 1 else "unicast",
         "prefix": mac[:8],
         "link_local": str(ipaddress.IPv6Address(b"\xfe\x80" + bytes(6) + raw)),
@@ -127,8 +127,8 @@ def mac_facts(address: str) -> dict[str, Any]:
 
 @module(
     "mac",
-    T("MAC address", "Alamat MAC"),
-    T("Maker of a network card and whether the address is random", "Pembuat kartu jaringan dan apakah alamatnya acak"),
+    T("MAC address"),
+    T("Maker of a network card and whether the address is random"),
     kinds=("mac",),
     contact=Contact.PASSIVE,
 )

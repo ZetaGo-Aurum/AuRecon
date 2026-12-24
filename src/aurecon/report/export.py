@@ -93,28 +93,28 @@ def as_markdown(r: ScanResult) -> str:
     points, letter = score(r)
     have = r.counts()
     out = [f"# AuRecon: {_md(r.target)}", ""]
-    out += [f"| {tr('Fact', 'Keterangan')} | {tr('Value', 'Nilai')} |", "|---|---|"]
-    out.append(f"| {tr('Scanned', 'Dipindai')} | {moment(r.started)}, {human_time(r.elapsed)} |")
-    out.append(f"| {tr('Depth', 'Kedalaman')} | {_md(r.profile)} |")
+    out += [f"| {tr('Fact')} | {tr('Value')} |", "|---|---|"]
+    out.append(f"| {tr('Scanned')} | {moment(r.started)}, {human_time(r.elapsed)} |")
+    out.append(f"| {tr('Depth')} | {_md(r.profile)} |")
     if points is not None:
-        out.append(f"| {tr('Score', 'Skor')} | {letter} ({points}/100) |")
-    out.append(f"| {tr('Found', 'Ditemukan')} | {', '.join(plural(have[k], k) for k in KINDS if have.get(k)) or '-'} |")
-    out += ["", f"## {tr('Findings', 'Temuan')}", ""]
+        out.append(f"| {tr('Score')} | {letter} ({points}/100) |")
+    out.append(f"| {tr('Found')} | {', '.join(plural(have[k], k) for k in KINDS if have.get(k)) or '-'} |")
+    out += ["", f"## {tr('Findings')}", ""]
     if not r.findings:
-        out += [tr("Nothing to report.", "Tidak ada temuan."), ""]
+        out += [tr("Nothing to report."), ""]
     for f in r.sorted_findings():
         title, about, fix = describe(f)
         out += [f"### {str(SEVERITY_NAMES[f.severity]).capitalize()}: {_md(title)}", "", f"{_code(f.asset.partition(':')[2])}", ""]
         if f.evidence:
-            out += [f"{tr('Evidence', 'Bukti')}: {_code(f.evidence)}", ""]
-        out += [_md(about), "", f"**{tr('Fix', 'Perbaikan')}:** {_md(fix)}", ""]
+            out += [f"{tr('Evidence')}: {_code(f.evidence)}", ""]
+        out += [_md(about), "", f"**{tr('Fix')}:** {_md(fix)}", ""]
         entry = CATALOGUE.get(f.id)
-        notes = [f"CWE-{entry.cwe}" if entry and entry.cwe else "", f"<{entry.ref}>" if entry and entry.ref else "", f"{tr('confidence', 'keyakinan')}: {CONFIDENCE_NAMES.get(f.confidence, f.confidence)}"]
+        notes = [f"CWE-{entry.cwe}" if entry and entry.cwe else "", f"<{entry.ref}>" if entry and entry.ref else "", f"{tr('confidence')}: {CONFIDENCE_NAMES.get(f.confidence, f.confidence)}"]
         out += [" · ".join(x for x in notes if x), ""]
-    out += [f"## {tr('Structure', 'Struktur')}", "", "~~~text", *(x.replace("~~~", "~ ~ ~") for x in lines(build(r), most=200)), "~~~", ""]
+    out += [f"## {tr('Structure')}", "", "~~~text", *(x.replace("~~~", "~ ~ ~") for x in lines(build(r), most=200)), "~~~", ""]
     failed = [m for m in r.modules.values() if m.status not in ("done", "running")]
     if failed:
-        out += [f"## {tr('Not complete', 'Tidak lengkap')}", "", *(f"- {_md(m.name)}: {_md(m.status)} {_md(m.note)}" for m in failed), ""]
+        out += [f"## {tr('Not complete')}", "", *(f"- {_md(m.name)}: {_md(m.status)} {_md(m.note)}" for m in failed), ""]
     out += [f"_AuRecon {__version__}, {REPO}_", ""]
     return "\n".join(out)
 
@@ -123,10 +123,10 @@ def as_text(r: ScanResult) -> str:
     points, letter = score(r)
     out = [f"AuRecon {__version__}  {r.target}  {moment(r.started)}  {r.profile}"]
     if points is not None:
-        out.append(f"{tr('Score', 'Skor')}: {letter} {points}/100")
-    out += ["", tr("FINDINGS", "TEMUAN")]
+        out.append(f"{tr('Score')}: {letter} {points}/100")
+    out += ["", tr("FINDINGS")]
     out += [f"[{str(SEVERITY_NAMES[f.severity]).upper()}] {describe(f)[0]}  {f.asset.partition(':')[2]}" for f in r.sorted_findings()] or ["-"]
-    out += ["", tr("STRUCTURE", "STRUKTUR"), *lines(build(r)), ""]
+    out += ["", tr("STRUCTURE"), *lines(build(r)), ""]
     return "\n".join(out)
 
 
@@ -175,13 +175,13 @@ def as_html(r: ScanResult) -> str:
 
 
 FORMATS: dict[str, tuple[Callable[[ScanResult], str], T]] = {
-    "html": (as_html, T("one page with everything, opens in any browser", "satu halaman lengkap, terbuka di browser apa pun")),
-    "md": (as_markdown, T("Markdown for tickets and wikis", "Markdown untuk tiket dan wiki")),
-    "json": (as_json, T("complete data", "data lengkap")),
-    "jsonl": (as_jsonl, T("one record per line", "satu record per baris")),
-    "csv": (as_csv, T("for spreadsheets", "untuk spreadsheet")),
-    "sarif": (as_sarif, T("for code-scanning dashboards", "untuk dasbor code scanning")),
-    "txt": (as_text, T("plain text", "teks biasa")),
+    "html": (as_html, T("one page with everything, opens in any browser")),
+    "md": (as_markdown, T("Markdown for tickets and wikis")),
+    "json": (as_json, T("complete data")),
+    "jsonl": (as_jsonl, T("one record per line")),
+    "csv": (as_csv, T("for spreadsheets")),
+    "sarif": (as_sarif, T("for code-scanning dashboards")),
+    "txt": (as_text, T("plain text")),
 }
 SUFFIXES = {"htm": "html", "markdown": "md", "ndjson": "jsonl", "text": "txt", "log": "txt"}
 

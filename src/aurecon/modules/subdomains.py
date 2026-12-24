@@ -41,7 +41,7 @@ async def _json(ctx: Context, url: str, **kw: object) -> object:
         raise SourceError(r.error or f"HTTP {r.status}")
     data = r.json()
     if data is None:
-        raise SourceError(tr("unreadable answer", "jawaban tidak terbaca"))
+        raise SourceError(tr("unreadable answer"))
     return data
 
 
@@ -74,7 +74,7 @@ async def crtsh(ctx: Context, domain: str) -> Iterable[str]:
 async def hackertarget(ctx: Context, domain: str) -> Iterable[str]:
     r = await ctx.http.api(f"https://api.hackertarget.com/hostsearch/?q={domain}", retries=1)
     if r.error or r.status != 200 or "API count exceeded" in r.text:
-        raise SourceError(r.error or tr("daily limit reached", "batas harian tercapai"))
+        raise SourceError(r.error or tr("daily limit reached"))
     return [line.split(",")[0] for line in r.text.splitlines() if "," in line]
 
 
@@ -188,8 +188,8 @@ def add_names(ctx: Context, names: Iterable[str], origin: str) -> int:
 
 @module(
     "subs",
-    T("Subdomains (sources)", "Subdomain (sumber)"),
-    T("Certificate logs and public DNS databases", "Log sertifikat dan basis data DNS publik"),
+    T("Subdomains (sources)"),
+    T("Certificate logs and public DNS databases"),
     contact=Contact.PASSIVE,
 )
 async def passive(ctx: Context) -> None:
@@ -203,14 +203,14 @@ async def passive(ctx: Context) -> None:
         try:
             found = list(await asyncio.wait_for(work(ctx, ctx.target), ctx.limit("patience")))
             fresh = add_names(ctx, found, name)
-            ctx.log("info", tr(f"{name}: {len(found)} names, {fresh} new", f"{name}: {len(found)} nama, {fresh} baru"))
+            ctx.log("info", tr("{source}: {count} names, {fresh} new", source=name, count=len(found), fresh=fresh))
         except (SourceError, *TIMEOUTS, KeyError, TypeError, AttributeError, ValueError) as e:
-            ctx.log("warn", f"{name}: {str(e) or tr('no answer in time', 'tidak menjawab tepat waktu')}")
+            ctx.log("warn", f"{name}: {str(e) or tr('no answer in time')}")
         done += 1
         ctx.progress(done, len(chosen), name)
 
     await asyncio.gather(*(ask(n, s) for n, s in chosen.items()))
-    ctx.note(tr(f"{len(ctx.result.of('subdomain'))} names", f"{len(ctx.result.of('subdomain'))} nama"))
+    ctx.note(tr("{count} names", count=len(ctx.result.of('subdomain'))))
 
 
 def words(ctx: Context, limit: int) -> list[str]:
@@ -250,8 +250,8 @@ def variations(names: Iterable[str], domain: str, limit: int) -> Iterable[str]:
 
 @module(
     "brute",
-    T("Subdomains (guessing)", "Subdomain (tebakan)"),
-    T("Word list and variations of known names, wildcard aware", "Daftar kata dan variasi nama yang sudah ada, sadar wildcard"),
+    T("Subdomains (guessing)"),
+    T("Word list and variations of known names, wildcard aware"),
     contact=Contact.ACTIVE,
     after=("dns", "subs", "axfr"),
 )
@@ -266,12 +266,12 @@ async def guess(ctx: Context) -> None:
         if names is None:
             known = [a.value for a in ctx.result.of("subdomain") if not a.data.get("dead")][:400]
             names = list(variations(known, domain, limit * 2)) if known else []
-        ctx.progress(0, len(names), tr(f"{len(names)} names", f"{len(names)} nama"))
+        ctx.progress(0, len(names), tr("{count} names", count=len(names)))
         async for answer in ctx.dns.bulk(names, ctx.engine, qps=int(ctx.options.get("dns_qps", 500))):
             found += 1
             ctx.add("subdomain", answer.name, ctx.root, source=stage)
             ctx.progress(found)
-    ctx.note(tr(f"{found} names exist", f"{found} nama ada"))
+    ctx.note(tr("{count} names exist", count=found))
 
 
 # Hosting services by CNAME: (service, part of the CNAME, text of an unclaimed page).
@@ -333,8 +333,8 @@ def service_of(cname: str) -> tuple[str, str]:
 
 @module(
     "resolve",
-    T("Live check", "Cek yang hidup"),
-    T("Resolves every name, finds dangling records", "Mencari alamat setiap nama, menemukan record menggantung"),
+    T("Live check"),
+    T("Resolves every name, finds dangling records"),
     contact=Contact.PASSIVE,
     needs=("dns", "subs"),
 )
@@ -354,12 +354,12 @@ async def resolve(ctx: Context) -> None:
     async with Crew() as crew:
         async for asset in ctx.each("subdomain", "subs", "brute", "axfr", "history"):
             if left == 0:
-                ctx.log("warn", tr(f"only the first {ctx.limit('lookups')} names are checked at this depth", f"hanya {ctx.limit('lookups')} nama pertama yang dicek pada kedalaman ini"))
+                ctx.log("warn", tr("only the first {count} names are checked at this depth", count=ctx.limit('lookups')))
             left -= 1
             if left >= 0:
                 crew.start(gated(asset))
     total = len(ctx.result.of("subdomain"))
-    ctx.progress(total, total, tr(f"{alive} of {total} alive", f"{alive} dari {total} hidup"))
+    ctx.progress(total, total, tr("{alive} of {total} alive", alive=alive, total=total))
 
 
 async def locate(ctx: Context, asset: Asset) -> bool:
@@ -407,7 +407,7 @@ async def _dangling(ctx: Context, asset: str, cname: str) -> None:
     if service in CLAIMABLE:
         ctx.find("takeover", asset, f"CNAME {cname} (NXDOMAIN)", service=service, cname=cname)
     elif not service and await missing(owner) and not await missing(owner.partition(".")[2]):
-        why = tr("a domain nobody owns", "domain yang tidak ada pemiliknya")
+        why = tr("a domain nobody owns")
         ctx.find("takeover", asset, f"CNAME {cname}, {owner} NXDOMAIN", service=why, cname=owner)
     else:
         own = owner == registrable(ctx.target)
@@ -416,8 +416,8 @@ async def _dangling(ctx: Context, asset: str, cname: str) -> None:
 
 @module(
     "takeover",
-    T("Subdomain takeover", "Pengambilalihan subdomain"),
-    T("Recognises unclaimed pages of hosting services", "Mengenali halaman hosting yang tidak ada pemiliknya"),
+    T("Subdomain takeover"),
+    T("Recognises unclaimed pages of hosting services"),
     after=("resolve", "probe"),
     needs=("subs", "resolve", "probe"),
 )

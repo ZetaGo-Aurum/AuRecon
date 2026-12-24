@@ -59,7 +59,8 @@ def test_html_cannot_be_broken_out_of(hostile: ScanResult) -> None:
     text = export.as_html(hostile)
     tags = Tags()
     tags.feed(text)
-    assert [t for t, _ in tags.seen].count("script") == 2 and not {"img", "iframe", "link"} & {t for t, _ in tags.seen}
+    assert [t for t, _ in tags.seen].count("script") == 3, "texts, data and code"
+    assert not {"img", "iframe", "link"} & {t for t, _ in tags.seen}
     assert not [a for _, attrs in tags.seen for a in attrs if a.startswith("on")]
     blob = re.search(r'<script type="application/json" id="data">(.*?)</script>', text, re.S)
     assert blob and "<" not in blob[1] and "\u2028" not in blob[1]

@@ -21,17 +21,17 @@ from aurecon.core.scan import Scan
 from aurecon.core.targets import Target, TargetError, detect
 
 KINDS: dict[str, T] = {
-    "web": T("web site", "situs web"),
-    "ip": T("IP address", "alamat IP"),
-    "net": T("network range", "rentang jaringan"),
-    "asn": T("network operator (AS)", "operator jaringan (AS)"),
-    "wifi": T("WiFi around you", "WiFi di sekitar Anda"),
-    "lan": T("your local network", "jaringan lokal Anda"),
-    "phone": T("phone number", "nomor telepon"),
-    "email": T("email address", "alamat email"),
-    "user": T("user name", "nama pengguna"),
-    "mac": T("hardware address", "alamat perangkat keras"),
-    "file": T("file", "berkas"),
+    "web": T("web site"),
+    "ip": T("IP address"),
+    "net": T("network range"),
+    "asn": T("network operator (AS)"),
+    "wifi": T("WiFi around you"),
+    "lan": T("your local network"),
+    "phone": T("phone number"),
+    "email": T("email address"),
+    "user": T("user name"),
+    "mac": T("hardware address"),
+    "file": T("file"),
 }
 
 
@@ -54,10 +54,10 @@ class Plan:
             plan.options.setdefault("url", target.url)
         for name in (*plan.only, *plan.also, *plan.skip):
             if name not in load():
-                raise TargetError(tr(f"unknown module '{name}'; see: aurecon modules", f"modul '{name}' tidak dikenal; lihat: aurecon modules"))
+                raise TargetError(tr("unknown module '{name}'; see: aurecon modules", name=name))
         for name in plan.only:
             if target.kind not in load()[name].kinds:
-                raise TargetError(tr(f"module '{name}' does not work on a {KINDS[target.kind]}", f"modul '{name}' tidak berlaku untuk {KINDS[target.kind]}"))
+                raise TargetError(tr("module '{name}' does not work on a {kind}", name=name, kind=KINDS[target.kind]))
         if plan.contact == Contact.ACTIVE and not plan.wants_active and not legal.is_authorised(target.value):
             plan.contact = Contact.LIGHT  # nobody will be asked, so nobody said yes
         return plan
@@ -77,7 +77,7 @@ class Plan:
     @property
     def question(self) -> str:
         if self.target.kind == "lan":
-            return tr("Is this your network, or do you have permission to scan the devices on it?", "Apakah ini jaringan Anda, atau Anda punya izin untuk memindai perangkat di dalamnya?")
+            return tr("Is this your network, or do you have permission to scan the devices on it?")
         return legal.QUESTION.format(target=legal.subject(self.target.value))
 
     def allow(self, how: str) -> None:
@@ -106,7 +106,7 @@ def as_kind(text: str, kind: str) -> Target:
 
         path = Path(text).expanduser()
         if not path.is_file():
-            raise TargetError(tr(f"no such file: {text}", f"berkas tidak ada: {text}"))
+            raise TargetError(tr("no such file: {file}", file=text))
         return Target("file", str(path))
     elif kind == "phone":
         digits = "".join(c for c in text if c.isdigit() or c == "+")
@@ -114,7 +114,7 @@ def as_kind(text: str, kind: str) -> Target:
     else:
         found = detect(text)
     if found.kind != kind:
-        raise TargetError(tr(f"'{text}' is a {KINDS[found.kind]}, not a {KINDS[kind]}", f"'{text}' adalah {KINDS[found.kind]}, bukan {KINDS[kind]}"))
+        raise TargetError(tr("'{text}' is a {found}, not a {wanted}", text=text, found=KINDS[found.kind], wanted=KINDS[kind]))
     return found
 
 
@@ -128,7 +128,7 @@ def read_options(o: Mapping[str, Any]) -> dict[str, Any]:
     for line in o.get("header") or ():
         key, colon, value = line.partition(":")
         if not colon or not key.strip() or "\n" in line or "\r" in line:
-            raise TargetError(tr(f"'{line}' is not a header; write 'Name: value'", f"'{line}' bukan header; tulis 'Nama: nilai'"))
+            raise TargetError(tr("'{line}' is not a header; write 'Name: value'", line=line))
         headers[key.strip()] = value.strip()
     if headers:
         out["headers"] = headers
@@ -138,13 +138,13 @@ def read_options(o: Mapping[str, Any]) -> dict[str, Any]:
     if ports := (o.get("ports") or "").strip().lower():
         if ports.startswith("top"):
             if not ports[3:].isdigit():
-                raise TargetError(tr(f"'{ports}': write top100, top1000 ...", f"'{ports}': tulis top100, top1000 ..."))
+                raise TargetError(tr("'{ports}': write top100, top1000 ...", ports=ports))
             out["ports"] = int(ports[3:])
         else:
             chosen = "1-65535" if ports == "all" else ports.replace(" ", "")
             for part in chosen.split(","):
                 low, _, high = part.partition("-")
                 if not low.isdigit() or not (high or low).isdigit() or not 0 < int(low) <= int(high or low) <= 65535:
-                    raise TargetError(tr(f"'{part}' is not a port", f"'{part}' bukan port"))
+                    raise TargetError(tr("'{part}' is not a port", part=part))
             out["port_list"] = chosen
     return out

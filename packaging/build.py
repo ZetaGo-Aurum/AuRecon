@@ -55,7 +55,8 @@ covers local networks, WiFi, phone numbers, email addresses, user names and
 the hidden data in files.
 
 It has a golden terminal interface, a web interface and plain commands, in
-English and Indonesian. Use it on systems you own or may test."""
+twelve languages, and tells you which law applies in a hundred countries.
+Use it on systems you own or may test."""
 TERMUX = "data/data/com.termux/files/usr"
 # What the Windows package brings along, with the hash from python.org's own list.
 PYTHON = "3.14.11"
@@ -208,7 +209,7 @@ _generated: Tree = {}
 
 
 def generated(kit: Kit) -> Tree:
-    """Manual page and shell completions, written by AuRecon itself."""
+    """Manual pages, shell completions and the menu entry, written by AuRecon itself."""
     if not _generated:
         with tempfile.TemporaryDirectory() as tmp:
             save(kit.lib, Path(tmp) / "lib")
@@ -217,12 +218,16 @@ def generated(kit: Kit) -> Tree:
             def ask(*argv: str, lang: str = "en") -> bytes:
                 return subprocess.run([sys.executable, *argv], env={**env, "AURECON_LANG": lang}, stdout=subprocess.PIPE, check=True).stdout
 
-            man = str(ROOT / "packaging/manpage.py")
-            _generated.update({
-                "man1/aurecon.1.gz": File(zipped(ask(man, VERSION, str(EPOCH)))),
-                "id/man1/aurecon.1.gz": File(zipped(ask(man, VERSION, str(EPOCH), lang="id"))),
-                **{shell: File(ask("-m", "aurecon", "completion", shell)) for shell in ("bash", "zsh", "fish")},
-            })  # fmt: skip
+            def man(lang: str) -> File:
+                return File(zipped(ask(str(ROOT / "packaging/manpage.py"), VERSION, str(EPOCH), lang=lang)))
+
+            others = sorted(path.stem for path in (ROOT / "src/aurecon/lang").glob("*.json"))
+            with ThreadPoolExecutor(os.cpu_count()) as pool:
+                pages = pool.map(man, ["en", *others])
+                shells = pool.map(lambda shell: File(ask("-m", "aurecon", "completion", shell)), ("bash", "zsh", "fish"))
+                _generated.update(zip(["man/man1/aurecon.1.gz", *(f"man/{code}/man1/aurecon.1.gz" for code in others)], pages, strict=True))
+                _generated.update(zip(("bash", "zsh", "fish"), shells, strict=True))
+            _generated["desktop"] = File(ask(str(ROOT / "packaging/desktop.py")))
     return _generated
 
 
@@ -234,13 +239,12 @@ def system(kit: Kit, m: Machine, prefix: str = "usr", zsh: str = "site-functions
         f"{prefix}/bin/aurecon": File(start, 0o755),
         f"{prefix}/bin/AuRecon": File(link="aurecon"),
         **under(f"{prefix}/lib/aurecon", kit.app(m)),
-        f"{share}/man/man1/aurecon.1.gz": extra["man1/aurecon.1.gz"],
-        f"{share}/man/id/man1/aurecon.1.gz": extra["id/man1/aurecon.1.gz"],
+        **{f"{share}/{name}": page for name, page in extra.items() if name.startswith("man/")},
         f"{share}/bash-completion/completions/aurecon": extra["bash"],
         f"{share}/zsh/{zsh}/_aurecon": extra["zsh"],
         f"{share}/fish/vendor_completions.d/aurecon.fish": extra["fish"],
         **({} if prefix == TERMUX else {
-            f"{share}/applications/aurecon.desktop": File(filled("aurecon.desktop")),
+            f"{share}/applications/aurecon.desktop": extra["desktop"],
             f"{share}/icons/hicolor/scalable/apps/aurecon.svg": File((ROOT / "src/aurecon/web/static/icon.svg").read_bytes()),
         }),
     }  # fmt: skip
@@ -455,7 +459,7 @@ def anywhere(kit: Kit, m: Machine) -> Tree:
     return {
         "bin/aurecon": File(filled("aurecon.py", PYTHON="/usr/bin/env python3", LIB=""), 0o755),
         **under("lib", kit.app(m)),
-        "share/man/man1/aurecon.1.gz": extra["man1/aurecon.1.gz"],
+        "share/man/man1/aurecon.1.gz": extra["man/man1/aurecon.1.gz"],
         "share/bash-completion/completions/aurecon": extra["bash"],
         "share/zsh/site-functions/_aurecon": extra["zsh"],
         "share/fish/vendor_completions.d/aurecon.fish": extra["fish"],

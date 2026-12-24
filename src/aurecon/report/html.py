@@ -11,13 +11,15 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import re
+from functools import cache
 from html import escape
 from pathlib import Path
 from typing import Any
 
 from aurecon import REPO
 from aurecon.core.config import Config
-from aurecon.core.i18n import language
+from aurecon.core.i18n import LANGUAGES, language, tr
 from aurecon.core.models import ScanResult
 from aurecon.report.tree import build
 from aurecon.report.view import details, subject, view
@@ -40,6 +42,30 @@ def _hash(text: str) -> str:
     return f"'sha256-{base64.b64encode(hashlib.sha256(text.encode()).digest()).decode()}'"
 
 
+def _json(data: Any) -> str:
+    """For a script element: `<` never appears, so the data cannot end it."""
+    text = json.dumps(data, ensure_ascii=False, separators=(",", ":"), default=str)
+    return text.replace("<", "\\u003c").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
+
+
+@cache
+def texts() -> tuple[str, ...]:
+    """Every text that app.js shows, in English."""
+    source = (STATIC / "app.js").read_text("utf-8")
+    return tuple(dict.fromkeys(json.loads(x) for x in re.findall(r'\btr\(("(?:[^"\\\\]|\\\\.)*")', source)))
+
+
+def words(**more: Any) -> str:
+    """Those texts in the current language, as the element app.js reads."""
+    text = {en: there for en in texts() if (there := tr(en)) != en}
+    return f'<script type="application/json" id="words">{_json({"text": text, "thousands": LANGUAGES[language()].thousands, "one": LANGUAGES[language()].one, **more})}</script>'
+
+
+def root() -> str:
+    """The attributes of the html element: language and writing direction."""
+    return f'lang="{language()}"' + (' dir="rtl"' if LANGUAGES[language()].rtl else "")
+
+
 def page(r: ScanResult) -> str:
     from aurecon.report.export import as_text
     from aurecon.ui.theme import css
@@ -47,13 +73,11 @@ def page(r: ScanResult) -> str:
     shots = _pictures(r)
     assets: list[dict[str, Any]] = [d | {"shot": d["key"] in shots} for d in (details(r, a) for a in r.assets.values())]
     data = {"scan": {**view(r), "running": False, "changes": -1}, "tree": build(r).to_dict(), "assets": assets, "shots": shots, "since": None, "home": REPO}
-    # `<` never appears, so the data cannot end its own script element.
-    blob = json.dumps(data, ensure_ascii=False, separators=(",", ":"), default=str).replace("<", "\\u003c").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
     style = css(str(Config.load().get("general.theme"))) + (STATIC / "app.css").read_text("utf-8")
     script = (STATIC / "app.js").read_text("utf-8")
     policy = f"default-src 'none'; img-src data:; style-src {_hash(style)}; script-src {_hash(script)}; base-uri 'none'; form-action 'none'"
     return f"""<!doctype html>
-<html lang="{language()}">
+<html {root()}>
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="{policy}">
@@ -67,7 +91,8 @@ def page(r: ScanResult) -> str:
 <body>
 <div id="app"></div>
 <noscript><pre>{escape(as_text(r))}</pre></noscript>
-<script type="application/json" id="data">{blob}</script>
+{words()}
+<script type="application/json" id="data">{_json(data)}</script>
 <script>{script}</script>
 </body>
 </html>

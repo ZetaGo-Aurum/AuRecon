@@ -47,7 +47,7 @@ async def _wayback(ctx: Context, limit: int) -> list[str]:
 async def _commoncrawl(ctx: Context, limit: int) -> list[str]:
     indexes = (await ctx.http.api("https://index.commoncrawl.org/collinfo.json", timeout=20)).json()
     if not indexes:
-        raise RuntimeError(tr("index not available", "indeks tidak tersedia"))
+        raise RuntimeError(tr("index not available"))
     out: list[str] = []
     for index in indexes[: 1 if ctx.profile.level < 3 else 3]:
         url = f"{index['cdx-api']}?url={ctx.target}&matchType=domain&output=json&fl=url&limit={limit}"
@@ -77,8 +77,8 @@ async def _otx(ctx: Context, limit: int) -> list[str]:
 
 @module(
     "history",
-    T("Archives", "Arsip"),
-    T("Wayback Machine, Common Crawl and urlscan", "Wayback Machine, Common Crawl, dan urlscan"),
+    T("Archives"),
+    T("Wayback Machine, Common Crawl and urlscan"),
     contact=Contact.PASSIVE,
 )
 async def history(ctx: Context) -> None:
@@ -97,7 +97,7 @@ async def history(ctx: Context) -> None:
             # Other modules wait for the names in here, so slow archives get a deadline.
             urls = await asyncio.wait_for(jobs[name](ctx, limit), ctx.limit("patience"))
         except (RuntimeError, ValueError, KeyError, TypeError, AttributeError, *TIMEOUTS) as e:
-            ctx.log("warn", f"{name}: {str(e) or tr('no answer in time', 'tidak menjawab tepat waktu')}")
+            ctx.log("warn", f"{name}: {str(e) or tr('no answer in time')}")
             urls = []
         else:
             ctx.log("info", f"{name}: {len(urls)} URL")
@@ -128,7 +128,7 @@ async def history(ctx: Context) -> None:
             kept += 1
             ctx.add("url", url, ctx.host_key(host), source=name, archived=True, juicy=bool(JUICY.search(path)) or None)
         done += 1
-        ctx.progress(done, len(jobs), tr(f"{kept} URLs", f"{kept} URL"))
+        ctx.progress(done, len(jobs), tr("{count} URLs", count=kept))
 
     await asyncio.gather(*map(ask, jobs))
     for name, count in params.most_common(400):

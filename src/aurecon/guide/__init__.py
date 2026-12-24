@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later OR LicenseRef-AuRecon-Gold-1.0
 """The manual. It ships with the program, so it also works offline.
 
-Pages are `en/01-start.md`, `id/01-start.md` and so on; the first line is the title.
+Pages are `en/01-start.md`, `ja/01-start.md` and so on; the first line is the
+title. A page that a language does not have yet appears in English.
 """
 
 from __future__ import annotations
@@ -23,7 +24,9 @@ class Topic:
 
 def topics() -> list[Topic]:
     out = []
-    for path in sorted((HERE / language()).glob("*.md")):
+    for english in sorted((HERE / "en").glob("*.md")):
+        own = HERE / language() / english.name
+        path = own if own.is_file() else english
         with path.open(encoding="utf-8") as f:
             title = f.readline().lstrip("# ").strip()
         out.append(Topic(path.stem.partition("-")[2], title, path))

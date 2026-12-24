@@ -111,7 +111,7 @@ async def _identify(ip: str, name: str, port: int, wait: float) -> Event:
     request = f"GET / HTTP/1.1\r\nHost: {name or ip}:{port}\r\nUser-Agent: {USER_AGENT}\r\nAccept: */*\r\nConnection: close\r\n\r\n"
     for secure in (True, False) if port in TLS_PORTS else (False, True):
         try:
-            tls = {"ssl": lenient_tls(), "server_hostname": name or ip} if secure else {}
+            tls: dict[str, Any] = {"ssl": lenient_tls(), "server_hostname": name or ip} if secure else {}
             reader, writer = await asyncio.wait_for(asyncio.open_connection(ip, port, **tls), wait)
         except (OSError, ValueError, *TIMEOUTS, EOFError):
             continue
@@ -271,7 +271,7 @@ def hops(text: str, target: str) -> list[Event]:
         ms = re.search(r"<?([\d.]+) ?ms", m[2])
         ttl = int(m[1])
         if ttl not in out or (ip and not out[ttl]["ip"]):
-            out[ttl] = {"t": "hop", "ttl": ttl, "ip": ip[1] if ip else None, "ms": float(ms[1]) if ms else None, "reached": bool(ip) and ip[1] == target}
+            out[ttl] = {"t": "hop", "ttl": ttl, "ip": ip[1] if ip else None, "ms": float(ms[1]) if ms else None, "reached": ip is not None and ip[1] == target}
     return [out[k] for k in sorted(out)]
 
 
@@ -302,7 +302,7 @@ async def http(options: dict[str, Any], lines: AsyncIterable[str], client: Http)
     down: dict[str, int] = {}
 
     async def one(line: str) -> Event:
-        job = json.loads(line) if line.startswith("{") else {"url": line.split(" ")[-1], "method": line.split(" ")[0] if " " in line else None}
+        job: dict[str, Any] = json.loads(line) if line.startswith("{") else {"url": line.split(" ")[-1], "method": line.split(" ")[0] if " " in line else None}
         host = job["url"].split("/")[2]
         event: Event = {"t": "http", "url": job["url"], "id": job.get("id")}
         if down.get(host, 0) >= 6:

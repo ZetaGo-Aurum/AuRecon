@@ -23,11 +23,18 @@ def test_indonesian_prefixes(number: str, brand: str) -> None:
     assert indonesian_operator(number)[0] == brand
 
 
-def test_phone_module_opens_nothing() -> None:
+def test_phone_module_opens_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AURECON_GENERAL_REGION", "ID")
     r = scan("081211112222", "phone")  # 0812-1111-2222 is made up
     data = r.of("phone")[0].data
     assert (data["e164"], data["carrier"], data["region"], data["valid"]) == ("+6281211112222", "Telkomsel", "ID", True)
     assert {a.data["kind"] for a in r.of("external")} == {"lookup"}
+
+
+def test_local_number_without_a_country_says_what_to_do(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("aurecon.modules.phone.home", lambda cfg: "")
+    r = scan("081211112222", "phone")
+    assert r.modules["phone"].status == "failed" and "+62" in r.modules["phone"].note
 
 
 def test_lookup_links_follow_the_country() -> None:

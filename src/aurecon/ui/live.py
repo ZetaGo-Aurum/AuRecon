@@ -113,14 +113,14 @@ class Gold(View):
             body.add_row(*cells, Text(f"{share}  {m.note}" if m.note else share))
         waiting = [m.name for m in states if m.status == "waiting"]
         foot = Text(no_wrap=True, overflow="ellipsis", style="dim")
-        foot.append(tr(f"{len(over)} of {len(states)} modules done", f"{len(over)} dari {len(states)} modul selesai"))
+        foot.append(tr("{done} of {total} modules done", done=len(over), total=len(states)))
         if len(running) > room:
             foot.append(f" · +{len(running) - room}")
         if waiting:
-            foot.append(" · " + tr("next: ", "berikutnya: ") + ", ".join(waiting))
+            foot.append(" · " + tr("next: ") + ", ".join(waiting))
         found = render.counts(r)
         found.no_wrap, found.overflow = True, "ellipsis"
-        hint = Text(tr("Ctrl+C stops and keeps what was found", "Ctrl+C berhenti dan menyimpan yang sudah ditemukan"), "dim", no_wrap=True, overflow="ellipsis")
+        hint = Text(tr("Ctrl+C stops and keeps what was found"), "dim", no_wrap=True, overflow="ellipsis")
         return Group(Text(""), head, found, render.severity_counts(r) if r.findings else Text(""), body, foot, hint)
 
 

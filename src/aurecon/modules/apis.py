@@ -83,14 +83,15 @@ class Reader:
         if r.hash in self.seen:
             return True
         self.seen.add(r.hash)
-        info = data.get("info") if isinstance(data.get("info"), dict) else {}
+        info: dict[str, Any] = given if isinstance(given := data.get("info"), dict) else {}
         bases = self._bases(site, r, data)
         secured = bool(data.get("security"))
         operations = open_operations = 0
         for path, item in list(data["paths"].items())[:5000]:
             if not isinstance(item, dict):
                 continue
-            methods, params, tags, public = [], [], set(), False
+            tags: set[str] = set()
+            methods, params, public = [], [], False
             for verb, operation in item.items():
                 if verb not in VERBS or not isinstance(operation, dict):
                     continue
@@ -116,7 +117,7 @@ class Reader:
                     ctx.add("param", name, ctx.root, api=asset.value)
         self.found += operations
         page = ctx.add("url", r.final, site, status=r.status, type="openapi", title=str(info.get("title") or "OpenAPI"), version=str(info.get("version") or ""), operations=operations)
-        shown = tr(f"{info.get('title') or 'API'}: {operations} operations, {open_operations} without declared authorisation", f"{info.get('title') or 'API'}: {operations} operasi, {open_operations} tanpa otorisasi yang dinyatakan")
+        shown = tr("{title}: {count} operations, {open} without declared authorisation", title=info.get('title') or 'API', count=operations, open=open_operations)
         ctx.find("api-docs", page, f"{r.final} ({shown})", confidence="certain", count=operations)
         for mail in re.findall(r"[\w.+-]+@[\w-]+\.[\w.-]+", json.dumps(info))[:3]:
             ctx.add("email", mail.lower().rstrip("."), ctx.root, page=r.final)
@@ -248,8 +249,8 @@ class Reader:
 
 @module(
     "api",
-    T("APIs", "API"),
-    T("OpenAPI, Swagger, GraphQL, OData, WordPress REST and well-known files", "OpenAPI, Swagger, GraphQL, OData, REST WordPress, dan berkas well-known"),
+    T("APIs"),
+    T("OpenAPI, Swagger, GraphQL, OData, WordPress REST and well-known files"),
     kinds=("web", "ip"),
     contact=Contact.ACTIVE,
     after=("probe", "webports", "tech", "crawl", "js"),
@@ -276,11 +277,11 @@ async def api(ctx: Context) -> None:
             for url in dict.fromkeys([*seen[:5], *(root + p for p in GRAPHQL)]):
                 if await reader.graphql(site, url):
                     break
-            ctx.progress(0, note=tr(f"{reader.found} operations", f"{reader.found} operasi"))
+            ctx.progress(0, note=tr("{count} operations", count=reader.found))
 
     await asyncio.gather(*(one(s) for s in sites))
     await late(ctx, reader.names, "api")
-    ctx.note(tr(f"{reader.found} operations", f"{reader.found} operasi"))
+    ctx.note(tr("{count} operations", count=reader.found))
 
 
 async def well_known(ctx: Context, site: Asset) -> None:
@@ -311,8 +312,8 @@ async def well_known(ctx: Context, site: Asset) -> None:
 
 @module(
     "endpoints",
-    T("Endpoint check", "Cek endpoint"),
-    T("Asks which of the endpoints from scripts and documents really answer", "Mencari endpoint dari skrip dan dokumen yang benar-benar menjawab"),
+    T("Endpoint check"),
+    T("Asks which of the endpoints from scripts and documents really answer"),
     kinds=("web", "ip"),
     contact=Contact.ACTIVE,
     after=("js", "api", "crawl", "dirs"),
@@ -356,4 +357,4 @@ async def endpoints(ctx: Context) -> None:
         if reflecting:
             reflecting.sort(key=lambda a: a.value)
             ctx.find("cors-reflect", reflecting[0], f"Origin: {STRANGER} -> {', '.join(sorted(a.value for a in reflecting)[:8])}")
-    ctx.progress(total, total, tr(f"{alive} of {total} answer", f"{alive} dari {total} menjawab"))
+    ctx.progress(total, total, tr("{alive} of {total} answer", alive=alive, total=total))

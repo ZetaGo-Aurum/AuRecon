@@ -13,6 +13,7 @@ import re
 import zlib
 from collections import Counter, deque
 from html.parser import HTMLParser
+from typing import Any
 from urllib.parse import parse_qsl, unquote, urlencode, urljoin, urlsplit
 
 from aurecon.core.aio import Crew
@@ -259,7 +260,7 @@ class Crawler:
             if STATIC.search(path) or DOCUMENT.search(path) or BINARY.search(path) or path.endswith((".js", ".mjs", ".map")):
                 return
             if DANGER.search(url[len(root) - 1 :]):
-                ctx.add("url", url, site, skipped=tr("looks like an action", "tampak seperti aksi"), found_on=origin)
+                ctx.add("url", url, site, skipped=tr("looks like an action"), found_on=origin)
                 return
             if obey and not robots.allowed(url):
                 ctx.add("url", url, site, skipped="robots.txt", found_on=origin)
@@ -292,14 +293,14 @@ class Crawler:
                 for task in done:
                     task.result()
                 self.fetched += len(done)
-                ctx.progress(self.fetched, self.planned, tr(f"{self.fetched} pages, {len(queue)} waiting", f"{self.fetched} halaman, {len(queue)} antre"))
+                ctx.progress(self.fetched, self.planned, tr("{count} pages, {waiting} waiting", count=self.fetched, waiting=len(queue)))
         finally:
             for task in running:
                 task.cancel()
             await asyncio.gather(*running, return_exceptions=True)
             self.planned -= budget - used
         if queue:
-            ctx.log("info", tr(f"{site.value}: page limit reached, {len(queue)} not visited", f"{site.value}: batas halaman tercapai, {len(queue)} tidak dikunjungi"))
+            ctx.log("info", tr("{site}: page limit reached, {count} not visited", site=site.value, count=len(queue)))
 
     async def _security_txt(self, site: Asset) -> None:
         if site.parent != self.ctx.root and site.value.split("://")[-1] != self.ctx.target:
@@ -364,7 +365,7 @@ class Crawler:
             return []
         final = normal(r.final) or url
         title = r.title or None
-        data = {"status": r.status, "type": r.ctype, "length": r.length, "title": title, "depth": depth, "ms": r.ms}
+        data: dict[str, Any] = {"status": r.status, "type": r.ctype, "length": r.length, "title": title, "depth": depth, "ms": r.ms}
         if final != normal(url):
             ctx.add("url", url, site, status=r.chain[0][1] if r.chain else r.status, redirect=final, depth=depth)
         page_asset = ctx.add("url", final, self._parent(final, site), found_on=origin if origin != "start" else None, **data)
@@ -491,7 +492,8 @@ class Crawler:
 
     def _assets(self, site: Asset, page: Asset, url: str, parsed: Page) -> None:
         ctx = self.ctx
-        insecure, foreign = 0, {}
+        insecure = 0
+        foreign: dict[str, Any] = {}
         for tag, raw, protected in parsed.assets:
             try:
                 full = urljoin(parsed.base, raw.strip())
@@ -521,8 +523,8 @@ class Crawler:
 
 @module(
     "crawl",
-    T("Crawler", "Crawler"),
-    T("Pages, forms, parameters, documents, contacts and links", "Halaman, formulir, parameter, dokumen, kontak, dan tautan"),
+    T("Crawler"),
+    T("Pages, forms, parameters, documents, contacts and links"),
     kinds=("web", "ip"),
     needs=("probe", "webports"),
 )
@@ -534,4 +536,4 @@ async def crawl(ctx: Context) -> None:
                 continue
             crew.start(crawler.site(site, ctx.limit("pages") if not len(crew) else max(10, ctx.limit("pages") // 4)))
     await late(ctx, crawler.names, "page")
-    ctx.note(tr(f"{crawler.fetched} pages", f"{crawler.fetched} halaman"))
+    ctx.note(tr("{count} pages", count=crawler.fetched))

@@ -121,7 +121,7 @@ def console(*, stderr: bool = False, theme: str = "gold", **kw: object) -> Conso
 
 
 def slogan() -> str:
-    return tr("reconnaissance refined to gold", "pengintaian semurni emas")
+    return tr("reconnaissance refined to gold")
 
 
 def banner(width: int = 80) -> Text:

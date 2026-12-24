@@ -37,4 +37,4 @@ cp -a @ROOT@/. %{buildroot}/
 /usr/share/zsh/site-functions/_aurecon
 /usr/share/fish/vendor_completions.d/aurecon.fish
 /usr/share/man/man1/aurecon.1*
-/usr/share/man/id/man1/aurecon.1*
+/usr/share/man/*/man1/aurecon.1*

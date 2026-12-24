@@ -19,20 +19,20 @@ ENGINES = {
 }
 
 QUESTIONS: list[tuple[T, str]] = [
-    (T("Indexed subdomains", "Subdomain yang terindeks"), "site:*.{d} -site:www.{d}"),
-    (T("Open folders", "Folder terbuka"), 'site:{d} intitle:"index of"'),
-    (T("Documents", "Dokumen"), "site:{d} (filetype:pdf OR filetype:docx OR filetype:xlsx OR filetype:pptx)"),
-    (T("Configuration files", "Berkas konfigurasi"), "site:{d} (ext:env OR ext:ini OR ext:conf OR ext:yml OR ext:xml)"),
-    (T("Backups and dumps", "Cadangan dan dump"), "site:{d} (ext:sql OR ext:bak OR ext:old OR ext:zip OR ext:tar)"),
-    (T("Log files", "Berkas log"), "site:{d} (ext:log OR inurl:log)"),
-    (T("Login pages", "Halaman login"), "site:{d} (inurl:login OR inurl:signin OR inurl:admin)"),
-    (T("Error messages", "Pesan error"), 'site:{d} ("SQL syntax" OR "Fatal error" OR "stack trace" OR "Warning: mysql")'),
-    (T("Pages with parameters", "Halaman dengan parameter"), "site:{d} (inurl:id= OR inurl:url= OR inurl:file= OR inurl:redirect=)"),
-    (T("API documentation", "Dokumentasi API"), "site:{d} (inurl:swagger OR inurl:openapi OR inurl:api-docs OR inurl:graphql)"),
-    (T("Code that mentions it", "Kode yang menyebutnya"), '"{d}" (site:github.com OR site:gitlab.com OR site:bitbucket.org)'),
-    (T("Pastes that mention it", "Paste yang menyebutnya"), '"{d}" (site:pastebin.com OR site:paste.ee OR site:justpaste.it)'),
-    (T("Public boards", "Papan publik"), '"{d}" (site:trello.com OR site:notion.site OR site:docs.google.com)'),
-    (T("Cloud storage", "Penyimpanan awan"), '"{d}" (site:s3.amazonaws.com OR site:blob.core.windows.net OR site:storage.googleapis.com)'),
+    (T("Indexed subdomains"), "site:*.{d} -site:www.{d}"),
+    (T("Open folders"), 'site:{d} intitle:"index of"'),
+    (T("Documents"), "site:{d} (filetype:pdf OR filetype:docx OR filetype:xlsx OR filetype:pptx)"),
+    (T("Configuration files"), "site:{d} (ext:env OR ext:ini OR ext:conf OR ext:yml OR ext:xml)"),
+    (T("Backups and dumps"), "site:{d} (ext:sql OR ext:bak OR ext:old OR ext:zip OR ext:tar)"),
+    (T("Log files"), "site:{d} (ext:log OR inurl:log)"),
+    (T("Login pages"), "site:{d} (inurl:login OR inurl:signin OR inurl:admin)"),
+    (T("Error messages"), 'site:{d} ("SQL syntax" OR "Fatal error" OR "stack trace" OR "Warning: mysql")'),
+    (T("Pages with parameters"), "site:{d} (inurl:id= OR inurl:url= OR inurl:file= OR inurl:redirect=)"),
+    (T("API documentation"), "site:{d} (inurl:swagger OR inurl:openapi OR inurl:api-docs OR inurl:graphql)"),
+    (T("Code that mentions it"), '"{d}" (site:github.com OR site:gitlab.com OR site:bitbucket.org)'),
+    (T("Pastes that mention it"), '"{d}" (site:pastebin.com OR site:paste.ee OR site:justpaste.it)'),
+    (T("Public boards"), '"{d}" (site:trello.com OR site:notion.site OR site:docs.google.com)'),
+    (T("Cloud storage"), '"{d}" (site:s3.amazonaws.com OR site:blob.core.windows.net OR site:storage.googleapis.com)'),
 ]
 
 # Services that have their own page about a domain.

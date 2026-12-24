@@ -233,7 +233,8 @@ def macos(text: str) -> tuple[list[Event], bool]:
 def netsh(text: str) -> list[Event]:
     """`netsh wlan show networks mode=bssid`. Labels are translated, so values decide."""
     out: list[Event] = []
-    ssid, facts, after_radio = "", {}, False
+    facts: dict[str, Any] = {}
+    ssid, after_radio = "", False
     for line in text.splitlines():
         key, colon, value = line.partition(":")
         key, value = key.strip(), value.strip()
@@ -270,12 +271,12 @@ async def scan(engine: Engine, iface: str = "", mode: str = "listen", timeout: i
     hints: list[str] = []
     if paths.is_termux():
         if not shutil.which("termux-wifi-scaninfo"):
-            return [], [tr("install the Termux:API app and run: pkg install termux-api", "pasang aplikasi Termux:API lalu jalankan: pkg install termux-api")]
+            return [], [tr("install the Termux:API app and run: pkg install termux-api")]
         found, problem = termux(await output("termux-wifi-scaninfo", timeout=20), await output("termux-wifi-connectioninfo", timeout=10))
         if "ocation" in problem:
-            hints.append(tr("turn on location and allow it for Termux:API", "nyalakan lokasi dan izinkan untuk Termux:API"))
+            hints.append(tr("turn on location and allow it for Termux:API"))
         elif problem:
-            hints.append(tr(f"Termux:API: {problem}", f"Termux:API: {problem}"))
+            hints.append(tr("Termux:API: {problem}", problem=problem))
         return found, hints
 
     networks: list[Event] = []
@@ -284,16 +285,16 @@ async def scan(engine: Engine, iface: str = "", mode: str = "listen", timeout: i
             if e["t"] == "bss":
                 networks.append(e)
             elif e["t"] == "end" and e.get("cached") and mode != "cached":
-                hints.append(tr("showing the last scan of the system; run as administrator (sudo) for a fresh one", "menampilkan hasil scan terakhir sistem; jalankan sebagai administrator (sudo) untuk scan baru"))
+                hints.append(tr("showing the last scan of the system; run as administrator (sudo) for a fresh one"))
             elif e["t"] == "error" and e.get("code") == "no_device":
-                hints.append(tr("no WiFi adapter found", "tidak ada adaptor WiFi"))
+                hints.append(tr("no WiFi adapter found"))
             elif e["t"] == "error" and e.get("code") != "unsupported":
                 hints.append(str(e.get("msg", "")))
     if networks:
         return networks, hints
     if sys.platform == "darwin":
         networks, redacted = macos(await output("system_profiler", "SPAirPortDataType", "-json", timeout=40))
-        hints = [tr("macOS hides network names until your terminal has location access (System Settings, Privacy)", "macOS menyembunyikan nama jaringan sampai terminal Anda punya akses lokasi (System Settings, Privacy)")] if redacted else []
+        hints = [tr("macOS hides network names until your terminal has location access (System Settings, Privacy)")] if redacted else []
     elif sys.platform == "win32":
         networks = netsh(await output("netsh", "wlan", "show", "networks", "mode=bssid", timeout=20))
     elif shutil.which("nmcli"):

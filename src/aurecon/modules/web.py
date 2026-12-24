@@ -61,8 +61,8 @@ def record_site(ctx: Context, r: Response) -> Asset | None:
 
 @module(
     "probe",
-    T("Web servers", "Server web"),
-    T("Which hosts answer over HTTP and HTTPS", "Host mana yang menjawab lewat HTTP dan HTTPS"),
+    T("Web servers"),
+    T("Which hosts answer over HTTP and HTTPS"),
     kinds=("web",),
 )
 async def probe(ctx: Context) -> None:
@@ -90,14 +90,14 @@ async def probe(ctx: Context) -> None:
         if not r.error:
             record_site(ctx, r)
     sites = len(ctx.result.of("site"))
-    ctx.progress(asked, asked, tr(f"{sites} sites", f"{sites} situs"))
+    ctx.progress(asked, asked, tr("{count} sites", count=sites))
     if not sites and not asked:
-        ctx.log("warn", tr(f"{ctx.target} does not answer over HTTP or HTTPS", f"{ctx.target} tidak menjawab lewat HTTP maupun HTTPS"))
+        ctx.log("warn", tr("{target} does not answer over HTTP or HTTPS", target=ctx.target))
 
 
 @module(
     "webports",
-    T("Web servers on other ports", "Server web di port lain"),
+    T("Web servers on other ports"),
     kinds=("web", "ip", "net"),
     after=("ports", "sweep", "probe"),
     needs=("ports", "sweep"),
@@ -123,7 +123,7 @@ async def webports(ctx: Context) -> None:
         if not r.error:
             record_site(ctx, r)
     sites = len(ctx.result.of("site"))
-    ctx.note(tr(f"{sites} sites", f"{sites} situs"))
+    ctx.note(tr("{count} sites", count=sites))
 
 
 # ---- fingerprints ---------------------------------------------------------------
@@ -203,7 +203,7 @@ def identify(r: Response) -> dict[str, tuple[str, str, str]]:
         name = todo.pop()
         for other in table[name].implies if name in table else ():
             if other not in found:
-                found[other] = (table[other].category if other in table else "other", tr(f"implied by {name}", f"tersirat dari {name}"), "")
+                found[other] = (table[other].category if other in table else "other", tr("implied by {name}", name=name), "")
                 todo.append(other)
     return found
 
@@ -213,8 +213,8 @@ _ICON = re.compile(r"<link[^>]+rel\s*=\s*[\"'][^\"']*icon[^\"']*[\"'][^>]*>", re
 
 @module(
     "tech",
-    T("Technology", "Teknologi"),
-    T("Products and versions from headers, cookies, HTML and scripts", "Produk dan versi dari header, cookie, HTML, dan skrip"),
+    T("Technology"),
+    T("Products and versions from headers, cookies, HTML and scripts"),
     kinds=("web", "ip", "net"),
     needs=("probe", "webports"),
 )
@@ -243,7 +243,7 @@ async def tech(ctx: Context) -> None:
     async with Crew() as crew:
         async for site in ctx.each("site", "probe", "webports"):
             crew.start(one(site))
-    ctx.note(tr(f"{len(names)} products", f"{len(names)} produk"))
+    ctx.note(tr("{count} products", count=len(names)))
 
 
 # ---- configuration ---------------------------------------------------------------
@@ -258,7 +258,7 @@ def check_csp(policy: str) -> str:
     rules = {p.split()[0].lower(): [s.lower() for s in p.split()[1:]] for p in policy.split(";") if p.split()}
     scripts = rules.get("script-src", rules.get("default-src"))
     if scripts is None:
-        return tr("scripts are not restricted", "skrip tidak dibatasi")
+        return tr("scripts are not restricted")
     strict = any(s.startswith(("'nonce-", "'sha256-", "'sha384-", "'sha512-")) for s in scripts) or "'strict-dynamic'" in scripts
     weak = [s for s in scripts if s in ("*", "http:", "https:", "data:", "'unsafe-eval'") or (s == "'unsafe-inline'" and not strict)]
     return ", ".join(weak)
@@ -306,8 +306,8 @@ def check_headers(ctx: Context, site: Asset, r: Response) -> None:
 
 @module(
     "headers",
-    T("Configuration check", "Cek konfigurasi"),
-    T("Security headers, cookies, CORS, HTTPS redirect", "Header keamanan, cookie, CORS, pengalihan HTTPS"),
+    T("Configuration check"),
+    T("Security headers, cookies, CORS, HTTPS redirect"),
     kinds=("web", "ip"),
     needs=("probe", "webports"),
 )
@@ -345,8 +345,8 @@ async def headers(ctx: Context) -> None:
 
 @module(
     "waf",
-    T("Web firewall", "Firewall web"),
-    T("Compares a normal and a suspicious request", "Membandingkan request normal dan request mencurigakan"),
+    T("Web firewall"),
+    T("Compares a normal and a suspicious request"),
     kinds=("web", "ip"),
     contact=Contact.ACTIVE,
     needs=("probe", "webports"),
@@ -361,8 +361,8 @@ async def waf(ctx: Context) -> None:
         blocked = (odd.status in (403, 405, 406, 409, 418, 429, 493, 501, 503, 999) or odd.error == "reset") and odd.status != normal.status and not normal.error
         known = [n for n, (category, *_) in identify(odd).items() if category == "waf"]
         for name in known:
-            ctx.add("tech", name, site, category="waf", evidence=tr("answer to a suspicious request", "jawaban atas request mencurigakan"))
+            ctx.add("tech", name, site, category="waf", evidence=tr("answer to a suspicious request"))
         if blocked:
-            ctx.add("site", site.value, waf=known[0] if known else tr("unknown filter", "filter tak dikenal"), waf_status=odd.status or odd.error)
+            ctx.add("site", site.value, waf=known[0] if known else tr("unknown filter"), waf_status=odd.status or odd.error)
             if not known:
-                ctx.add("tech", tr("Request filter (WAF)", "Penyaring request (WAF)"), site, category="waf", evidence=f"{normal.status} -> {odd.status or odd.error}")
+                ctx.add("tech", tr("Request filter (WAF)"), site, category="waf", evidence=f"{normal.status} -> {odd.status or odd.error}")

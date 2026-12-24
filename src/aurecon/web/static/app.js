@@ -4,9 +4,12 @@
 // only ever becomes text nodes, never markup.
 "use strict";
 (() => {
-  const english = document.documentElement.lang !== "id";
-  const tr = (en, id) => (english ? en : id);
-  const count = (n) => n.toLocaleString(english ? "en" : "id");
+  // The page brings the translations of the texts below in <script id="words">.
+  const words = JSON.parse(document.getElementById("words")?.textContent || "{}");
+  // {count} is the number itself, {count:page|pages} the word that goes with it.
+  const tr = (en, values = {}) => (words.text?.[en] ?? en).replace(/\{(\w+)(?::([^{}|]*)\|([^{}|]*))?\}/g, (all, name, one, many) =>
+    many === undefined ? values[name] ?? all : (words.one ?? ["1"]).includes(String(values[name])) ? one : many);
+  const count = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, words.thousands ?? ",");
   const MARK = { critical: "◆", high: "▲", medium: "●", low: "○", info: "·" };
   const STATUS = { waiting: "·", running: "◐", done: "✓", failed: "✗", skipped: "↷", cancelled: "↷" };
   const app = document.getElementById("app");
@@ -43,7 +46,7 @@
     try {
       answer = await fetch("/api/" + path, { method, headers: { "X-AuRecon": "1" }, body: raw || (body === undefined ? undefined : JSON.stringify(body)) });
     } catch {
-      throw new Error(tr("AuRecon does not answer. Is `aurecon serve` still running?", "AuRecon tidak menjawab. Apakah `aurecon serve` masih berjalan?"));
+      throw new Error(tr("AuRecon does not answer. Is `aurecon serve` still running?"));
     }
     const data = await answer.json().catch(() => null);
     if (answer.status === 401) { location.href = "/"; throw new Error(data?.error || "401"); }
@@ -64,6 +67,7 @@
     let yes = false;
     const box = dialog([
       h("h2", {}, q.title), h("p", {}, q.text),
+      q.law !== undefined && h("p", { class: "muted" }, q.law, " ", h("a", { href: "/#/laws", target: "_blank" }, tr("Laws of all countries"))),
       h("div", { class: "row" }, h("button", { onclick: () => box.close(), autofocus: true }, q.no), h("button", { class: "main", onclick: () => { yes = true; box.close(); } }, q.yes)),
     ]);
     box.addEventListener("close", () => resolve(yes));
@@ -134,7 +138,7 @@
       li.twist.classList.toggle("leaf", !kids.length);
       li.twist.tabIndex = kids.length ? 0 : -1;
       li.twist.setAttribute("aria-expanded", String(!folded));
-      li.twist.setAttribute("aria-label", (folded ? tr("Open ", "Buka ") : tr("Close ", "Tutup ")) + n.label);
+      li.twist.setAttribute("aria-label", folded ? tr("Open {name}", { name: n.label }) : tr("Close {name}", { name: n.label }));
       if (folded || !kids.length) { li.kids?.remove(); li.kids = null; return; }
       if (!li.kids) li.append((li.kids = h("ul", {})));
       sync(li.kids, kids, li.path);
@@ -158,7 +162,7 @@
       have.forEach((li) => li.remove());
       if (nodes.length > limit) {
         const more = nodes.length - limit;
-        ul.append(h("li", { class: "rest" }, h("button", { class: "plain", onclick: () => { room.set(path, limit + 1000); sync(ul, nodes, path); } }, tr(`… ${count(more)} more`, `… ${count(more)} lagi`))));
+        ul.append(h("li", { class: "rest" }, h("button", { class: "plain", onclick: () => { room.set(path, limit + 1000); sync(ul, nodes, path); } }, tr("… {count} more", { count: count(more) }))));
       }
     }
     // The first levels are open from the start, as long as they stay readable.
@@ -183,7 +187,7 @@
         root = node;
         const shown = needle ? prune(node, needle) : node;
         quiet = first || Boolean(needle);
-        if (!shown) { list.replaceChildren(h("li", { class: "empty" }, tr("Nothing matches.", "Tidak ada yang cocok."))); return; }
+        if (!shown) { list.replaceChildren(h("li", { class: "empty" }, tr("Nothing matches."))); return; }
         list.querySelector(":scope > .empty")?.remove();
         if (first || needle) unfold(shown, "\n" + identity(shown), needle ? 600 : 60);
         else if (list.querySelectorAll(".node").length < 30) unfold(shown, "\n" + identity(shown), 40);
@@ -203,7 +207,7 @@
 
   function layerView(pick) {
     const crumbs = h("div", { class: "crumbs" }), ground = h("div", { class: "layers" });
-    const box = h("div", {}, h("p", { class: "muted" }, tr("Each layer is one level deeper; the wider a block, the more is below it. Click a block to dig there.", "Tiap lapisan satu tingkat lebih dalam; makin lebar sebuah balok, makin banyak isinya. Klik balok untuk menggali ke sana.")), crumbs, ground);
+    const box = h("div", {}, h("p", { class: "muted" }, tr("Each layer is one level deeper; the wider a block, the more is below it. Click a block to dig there.")), crumbs, ground);
     const ROW = 40, DEEP = 14;
     let trail = [];
     function draw() {
@@ -216,7 +220,7 @@
         rows = Math.max(rows, row + 1);
         const px = w * wide;
         const label = px > 26 ? [n.severity && n.severity !== "info" ? sign(n.severity) : null, n.label] : [];
-        const cell = h("button", { class: `cell k-${n.kind}`, title: [n.label, n.note, size(n) > 1 ? tr(`${count(size(n))} below`, `${count(size(n))} di bawahnya`) : ""].filter(Boolean).join("\n"), onclick: () => (n.children && n !== top ? dig(n) : n.key && pick(n.key)) }, label);
+        const cell = h("button", { class: `cell k-${n.kind}`, title: [n.label, n.note, size(n) > 1 ? tr("{count} below", { count: count(size(n)) }) : ""].filter(Boolean).join("\n"), onclick: () => (n.children && n !== top ? dig(n) : n.key && pick(n.key)) }, label);
         if (px <= 26 && n.severity && n.severity !== "info") cell.style.borderBottom = `4px solid var(--${n.severity})`;
         cell.style.left = `${x * 100}%`; cell.style.width = `${w * 100}%`; cell.style.top = `${row * ROW}px`;
         if (px <= 26) cell.style.padding = "0";
@@ -231,7 +235,7 @@
         }
         if (hidden && rest * wide > 1) {
           rows = Math.max(rows, row + 2);
-          const more = h("button", { class: "cell rest", title: tr(`${count(hidden)} small ones`, `${count(hidden)} yang kecil`), onclick: () => dig(n) }, rest * wide > 40 ? `+${count(hidden)}` : "");
+          const more = h("button", { class: "cell rest", title: tr("{count} smaller", { count: count(hidden) }), onclick: () => dig(n) }, rest * wide > 40 ? `+${count(hidden)}` : "");
           more.style.left = `${at * 100}%`; more.style.width = `${rest * 100}%`; more.style.top = `${(row + 1) * ROW}px`;
           cells.push(more);
         }
@@ -269,15 +273,15 @@
       if (!a) return;
       const picture = a.shot ? data.shot(key) : "";
       const box = dialog([
-        h("button", { class: "plain close", onclick: () => box.close(), "aria-label": tr("Close", "Tutup") }, "✕"),
+        h("button", { class: "plain close", onclick: () => box.close(), "aria-label": tr("Close") }, "✕"),
         h("p", { class: "muted" }, a.name), h("h2", {}, a.value.startsWith("http") ? link(a.value) : a.value),
-        picture && h("img", { src: picture, alt: tr("Screenshot", "Tangkapan layar") }),
+        picture && h("img", { src: picture, alt: tr("Screenshot") }),
         a.findings.map((f) => h("p", {}, sev(f.severity, f.label), " ", f.title)),
-        h("dl", {}, a.facts.map(([k, v]) => [h("dt", {}, k), h("dd", {}, v)]), h("dt", {}, tr("seen by", "dilihat oleh")), h("dd", {}, a.sources.join(", "))),
-        h("div", { class: "row" }, h("button", { onclick: () => copy(a.value) }, tr("Copy", "Salin"))),
+        h("dl", {}, a.facts.map(([k, v]) => [h("dt", {}, k), h("dd", {}, v)]), h("dt", {}, tr("seen by")), h("dd", {}, a.sources.join(", "))),
+        h("div", { class: "row" }, h("button", { onclick: () => copy(a.value) }, tr("Copy"))),
       ], "drawer");
     });
-    const copy = attempt(async (text) => { await navigator.clipboard.writeText(text); say(tr("Copied", "Tersalin")); });
+    const copy = attempt(async (text) => { await navigator.clipboard.writeText(text); say(tr("Copied")); });
 
     // head
     const tile = h("div", { class: "element" });
@@ -286,35 +290,35 @@
 
     // findings
     let level = "";
-    const foundList = h("div", {}), foundSearch = h("input", { type: "search", placeholder: tr("Search findings", "Cari temuan"), "aria-label": tr("Search findings", "Cari temuan"), oninput: later(() => drawFindings(true), 120) });
-    const levelChoice = h("select", { "aria-label": tr("Severity", "Tingkat"), onchange: () => { level = levelChoice.value; drawFindings(true); } });
-    const findings = panel("findings", tr("Findings", "Temuan"), h("div", { class: "tools" }, levelChoice, foundSearch), foundList);
+    const foundList = h("div", {}), foundSearch = h("input", { type: "search", placeholder: tr("Search findings"), "aria-label": tr("Search findings"), oninput: later(() => drawFindings(true), 120) });
+    const levelChoice = h("select", { "aria-label": tr("Severity"), onchange: () => { level = levelChoice.value; drawFindings(true); } });
+    const findings = panel("findings", tr("Findings"), h("div", { class: "tools" }, levelChoice, foundSearch), foundList);
 
     // structure
     const branches = treeView(pick), layers = layerView(pick);
     layers.element.hidden = true;
-    const treeSearch = h("input", { type: "search", placeholder: tr("Search the structure", "Cari di struktur"), "aria-label": tr("Search the structure", "Cari di struktur"), oninput: later(() => tree && branches.show(tree, treeSearch.value.trim().toLowerCase()), 200) });
-    const asTree = h("button", { "aria-pressed": "true", onclick: () => shape(false) }, tr("Tree", "Pohon")), asLayers = h("button", { "aria-pressed": "false", onclick: () => shape(true) }, tr("Layers", "Lapisan"));
-    const treeOnly = [treeSearch, h("button", { onclick: () => tree && branches.all(true) }, tr("Open all", "Buka semua")), h("button", { onclick: () => tree && branches.all(false) }, tr("Close all", "Tutup semua"))];
+    const treeSearch = h("input", { type: "search", placeholder: tr("Search the structure"), "aria-label": tr("Search the structure"), oninput: later(() => tree && branches.show(tree, treeSearch.value.trim().toLowerCase()), 200) });
+    const asTree = h("button", { "aria-pressed": "true", onclick: () => shape(false) }, tr("Tree")), asLayers = h("button", { "aria-pressed": "false", onclick: () => shape(true) }, tr("Layers"));
+    const treeOnly = [treeSearch, h("button", { onclick: () => tree && branches.all(true) }, tr("Open all")), h("button", { onclick: () => tree && branches.all(false) }, tr("Close all"))];
     function shape(cut) {
       asTree.setAttribute("aria-pressed", String(!cut)); asLayers.setAttribute("aria-pressed", String(cut));
       branches.element.hidden = cut; layers.element.hidden = !cut; treeOnly.forEach((x) => (x.hidden = cut));
       if (cut && tree) layers.show(tree);
     }
-    const structure = panel("structure", tr("Structure", "Struktur"), h("div", { class: "tools" }, h("div", { class: "seg" }, asTree, asLayers), treeOnly), branches.element, layers.element);
+    const structure = panel("structure", tr("Structure"), h("div", { class: "tools" }, h("div", { class: "seg" }, asTree, asLayers), treeOnly), branches.element, layers.element);
 
     // assets
     let shown = 0;
-    const kindChoice = h("select", { "aria-label": tr("Kind", "Jenis"), onchange: () => drawAssets(true) });
-    const assetSearch = h("input", { type: "search", placeholder: tr("Search assets", "Cari aset"), "aria-label": tr("Search assets", "Cari aset"), oninput: later(() => drawAssets(true), 180) });
+    const kindChoice = h("select", { "aria-label": tr("Kind"), onchange: () => drawAssets(true) });
+    const assetSearch = h("input", { type: "search", placeholder: tr("Search assets"), "aria-label": tr("Search assets"), oninput: later(() => drawAssets(true), 180) });
     const rows = h("tbody", {}), more = h("button", { onclick: () => drawAssets(false) }), total = h("span", { class: "muted" });
-    const copyAll = h("button", { onclick: attempt(async () => { const all = await data.assets(kindChoice.value, assetSearch.value, 0, 100000); await copy(all.rows.map((a) => a.value).join("\n")); }) }, tr("Copy list", "Salin daftar"));
-    const assets = panel("assets", tr("Assets", "Aset"), h("div", { class: "tools" }, kindChoice, assetSearch, copyAll, total),
-      h("div", { class: "wrap" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, tr("Kind", "Jenis")), h("th", {}, tr("Asset", "Aset")), h("th", { class: "optional" }, tr("What it is", "Keterangan")))), rows)), more);
+    const copyAll = h("button", { onclick: attempt(async () => { const all = await data.assets(kindChoice.value, assetSearch.value, 0, 100000); await copy(all.rows.map((a) => a.value).join("\n")); }) }, tr("Copy list"));
+    const assets = panel("assets", tr("Assets"), h("div", { class: "tools" }, kindChoice, assetSearch, copyAll, total),
+      h("div", { class: "wrap" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, tr("Kind")), h("th", {}, tr("Asset")), h("th", { class: "optional" }, tr("What it is")))), rows)), more);
 
     // modules and log
     const moduleRows = h("tbody", {}), log = h("div", { class: "log", tabindex: "0" });
-    const work = panel("modules", tr("Modules", "Modul"), h("div", { class: "wrap" }, h("table", { class: "modules" }, moduleRows)), h("h2", { class: "section" }, tr("Log", "Catatan")), log);
+    const work = panel("modules", tr("Modules"), h("div", { class: "wrap" }, h("table", { class: "modules" }, moduleRows)), h("h2", { class: "section" }, tr("Log")), log);
 
     const panels = [findings, structure, assets, work];
     const tabs = h("div", { class: "tabs", role: "tablist" }, panels.map((p) => p.tab));
@@ -334,20 +338,20 @@
     function drawHead() {
       const s = scan;
       const done = s.modules.filter((m) => !["waiting", "running"].includes(m.status)).length;
-      if (s.running) tile.replaceChildren(h("small", {}, `${done}/${s.modules.length}`), h("b", { class: "long" }, `${Math.round((100 * done) / Math.max(1, s.modules.length))}%`), h("small", {}, tr("modules", "modul")));
-      else if (s.points !== null) tile.replaceChildren(h("small", {}, `${s.points}/100`), h("b", { class: s.grade.length > 1 ? "long" : "" }, s.grade), h("small", {}, tr("score", "skor")));
+      if (s.running) tile.replaceChildren(h("small", {}, `${done}/${s.modules.length}`), h("b", { class: "long" }, `${Math.round((100 * done) / Math.max(1, s.modules.length))}%`), h("small", {}, tr("modules")));
+      else if (s.points !== null) tile.replaceChildren(h("small", {}, `${s.points}/100`), h("b", { class: s.grade.length > 1 ? "long" : "" }, s.grade), h("small", {}, tr("score")));
       else tile.replaceChildren(h("small", {}, "79"), h("b", {}, "Au"), h("small", {}, "196.97"));
       title.textContent = s.target;
       meta.replaceChildren(s.kind_name, " ", s.karat ? h("span", { class: "stamp" }, `${s.karat}K`) : "", `${s.depth} · ${s.started} · ${s.elapsed} · ${s.status_name}`);
       levels.replaceChildren(...s.levels.map((l) => h("button", { class: l.name, "data-count": String(l.count), onclick: () => { level = l.name; go("findings"); drawFindings(true); } }, sign(l.name), h("b", {}, count(l.count)), l.label)));
       kinds.replaceChildren(...s.counts.filter((k) => !["domain", "host"].includes(k.kind)).map((k) => h("button", { class: "plain", onclick: () => { go("assets"); kindChoice.value = k.kind; drawAssets(true); } }, h("b", {}, count(k.count)), " ", k.name)));
       if (!offline) actions.replaceChildren(...(s.running
-        ? [h("button", { onclick: attempt(async () => { await api(`scans/${s.id}/stop`, "POST"); }) }, tr("Stop", "Berhenti"))]
-        : [h("button", { class: "main", onclick: () => reports(s) }, tr("Report", "Laporan")),
-           s.kind !== "file" && h("button", { onclick: () => begin({ target: s.url, profile: s.profile, kind: ["wifi", "lan"].includes(s.kind) ? s.kind : "" }) }, tr("Scan again", "Pindai ulang")),
+        ? [h("button", { onclick: attempt(async () => { await api(`scans/${s.id}/stop`, "POST"); }) }, tr("Stop"))]
+        : [h("button", { class: "main", onclick: () => reports(s) }, tr("Report")),
+           s.kind !== "file" && h("button", { onclick: () => begin({ target: s.url, profile: s.profile, kind: ["wifi", "lan"].includes(s.kind) ? s.kind : "" }) }, tr("Scan again")),
            h("button", { onclick: attempt(async () => {
-             if (await question({ title: tr("Delete this scan?", "Hapus pemindaian ini?"), text: `${s.target}, ${s.started}`, yes: tr("Delete", "Hapus"), no: tr("Keep", "Simpan") })) { await api(`scans/${s.id}`, "DELETE"); location.hash = "#/"; }
-           }) }, tr("Delete", "Hapus"))]).filter(Boolean));
+             if (await question({ title: tr("Delete this scan?"), text: `${s.target}, ${s.started}`, yes: tr("Delete"), no: tr("Keep") })) { await api(`scans/${s.id}`, "DELETE"); location.hash = "#/"; }
+           }) }, tr("Delete"))]).filter(Boolean));
       document.title = `${s.running ? "◐ " : ""}${s.target} · AuRecon`;
     }
     function drawFindings(force) {
@@ -357,7 +361,7 @@
       const places = scan.findings.reduce((n, f) => n + f.places.length, 0);
       findings.badge.textContent = places ? count(places) : "";
       const options = scan.levels.filter((l) => l.count);
-      levelChoice.replaceChildren(h("option", { value: "" }, tr("All severities", "Semua tingkat")), ...options.map((l) => h("option", { value: l.name }, `${l.label} (${l.count})`)));
+      levelChoice.replaceChildren(h("option", { value: "" }, tr("All severities")), ...options.map((l) => h("option", { value: l.name }, `${l.label} (${l.count})`)));
       if (!options.some((l) => l.name === level)) level = level && force ? "" : level;
       levelChoice.value = options.some((l) => l.name === level) ? level : "";
       const needle = foundSearch.value.trim().toLowerCase();
@@ -367,14 +371,14 @@
       foundList.replaceChildren(...hits.map((f) => {
         const id = `${f.id}/${f.title}`;
         return h("details", { class: "finding " + f.severity, "data-id": id, open: opened.has(id) },
-          h("summary", {}, sev(f.severity, label[f.severity]), h("strong", {}, f.title), h("span", { class: "mono" }, f.places.length > 1 ? tr(`${f.places.length} places`, `${f.places.length} tempat`) : f.places[0].where)),
+          h("summary", {}, sev(f.severity, label[f.severity]), h("strong", {}, f.title), h("span", { class: "mono" }, f.places.length > 1 ? tr("{count} places", { count: f.places.length }) : f.places[0].where)),
           h("div", { class: "body" }, h("p", {}, f.about),
-            h("dl", {}, h("dt", {}, tr("Fix", "Perbaikan")), h("dd", {}, f.fix),
-              h("dt", {}, tr("Certainty", "Keyakinan")), h("dd", {}, f.confidence),
-              (f.cwe || f.ref) && [h("dt", {}, tr("More", "Rujukan")), h("dd", {}, f.cwe && link(`https://cwe.mitre.org/data/definitions/${f.cwe}.html`, `CWE-${f.cwe}`), f.cwe && f.ref ? " · " : "", f.ref && link(f.ref))]),
+            h("dl", {}, h("dt", {}, tr("Fix")), h("dd", {}, f.fix),
+              h("dt", {}, tr("Certainty")), h("dd", {}, f.confidence),
+              (f.cwe || f.ref) && [h("dt", {}, tr("More")), h("dd", {}, f.cwe && link(`https://cwe.mitre.org/data/definitions/${f.cwe}.html`, `CWE-${f.cwe}`), f.cwe && f.ref ? " · " : "", f.ref && link(f.ref))]),
             h("ul", { class: "places" }, f.places.slice(0, 200).map((p) => h("li", {}, h("button", { class: "plain mono", onclick: () => pick(p.asset) }, p.where), p.evidence && p.evidence !== p.where && h("span", {}, " " + (p.evidence.startsWith(p.where) ? p.evidence.slice(p.where.length) : p.evidence)))))));
       }));
-      if (!hits.length) foundList.replaceChildren(h("p", { class: "empty" }, scan.findings.length ? tr("Nothing matches.", "Tidak ada yang cocok.") : scan.running ? tr("Nothing yet.", "Belum ada.") : tr("Nothing to report.", "Tidak ada temuan.")));
+      if (!hits.length) foundList.replaceChildren(h("p", { class: "empty" }, scan.findings.length ? tr("Nothing matches.") : scan.running ? tr("Nothing yet.") : tr("Nothing to report.")));
     }
     async function drawTree(force) {
       const fresh = scan.changes !== treeAt;
@@ -389,7 +393,7 @@
     }
     async function drawAssets(restart) {
       const chosen = kindChoice.value;
-      kindChoice.replaceChildren(h("option", { value: "" }, tr("All kinds", "Semua jenis")), ...scan.counts.map((k) => h("option", { value: k.kind }, `${k.name} (${count(k.count)})`)));
+      kindChoice.replaceChildren(h("option", { value: "" }, tr("All kinds")), ...scan.counts.map((k) => h("option", { value: k.kind }, `${k.name} (${count(k.count)})`)));
       kindChoice.value = scan.counts.some((k) => k.kind === chosen) ? chosen : "";
       const from = restart ? 0 : shown;
       const page = await data.assets(kindChoice.value, assetSearch.value, from, restart ? Math.max(200, 0) : 500);
@@ -399,7 +403,7 @@
       shown = from + page.rows.length;
       total.textContent = `${count(shown)} / ${count(page.total)}`;
       more.hidden = shown >= page.total;
-      more.textContent = tr(`Show more (${count(page.total - shown)})`, `Tampilkan lagi (${count(page.total - shown)})`);
+      more.textContent = tr("Show more ({count})", { count: count(page.total - shown) });
       assetsAt = scan.changes;
     }
     function drawWork() {
@@ -413,7 +417,7 @@
           h("td", {}, m.title, " ", h("span", { class: "muted mono" }, m.name)),
           h("td", { class: "muted" }, m.status === "running" && m.total ? [h("progress", { max: m.total, value: m.done, "aria-label": m.title }), ` ${count(m.done)}/${count(m.total)} `] : null, m.note),
           h("td", { class: "end num optional" }, m.elapsed),
-          h("td", { class: "end" }, scan.running && m.status === "running" && !offline ? h("button", { class: "plain", onclick: attempt(() => api(`scans/${scan.id}/skip/${m.name}`, "POST")) }, tr("Skip", "Lewati")) : null));
+          h("td", { class: "end" }, scan.running && m.status === "running" && !offline ? h("button", { class: "plain", onclick: attempt(() => api(`scans/${scan.id}/skip/${m.name}`, "POST")) }, tr("Skip")) : null));
         cells.key = key;
         if (old) old.replaceWith(cells); else moduleRows.append(cells);
       }
@@ -424,7 +428,7 @@
       const low = log.scrollTop + log.clientHeight >= log.scrollHeight - 30;
       log.append(...lines.map((l) => h("div", { class: l.level }, `${l.time} `, h("b", {}, l.module), ` ${l.text}`)));
       if (low) log.scrollTop = log.scrollHeight;
-      if (!log.children.length) log.append(h("span", { class: "muted" }, tr("Nothing noted.", "Tidak ada catatan.")));
+      if (!log.children.length) log.append(h("span", { class: "muted" }, tr("Nothing noted.")));
       else if (lines.length) log.querySelector(":scope > .muted")?.remove();
     }
     function draw() {
@@ -434,11 +438,11 @@
     async function drawSince() {
       const d = await data.since();
       if (!d || gone) return;
-      const part = (items, text, line) => (items.length ? [h("p", {}, h("b", {}, count(items.length)), " ", text), h("ul", {}, items.slice(0, 12).map((x) => h("li", {}, line(x))), items.length > 12 && h("li", { class: "muted" }, `… ${count(items.length - 12)}`))] : []);
+      const part = (items, text, line) => (items.length ? [h("p", {}, `${text}: `, h("b", {}, count(items.length))), h("ul", {}, items.slice(0, 12).map((x) => h("li", {}, line(x))), items.length > 12 && h("li", { class: "muted" }, `… ${count(items.length - 12)}`))] : []);
       const f = (x) => [sev(x.severity, x.label), " ", x.title, h("span", { class: "muted mono" }, " " + x.where)], a = (x) => [h("span", { class: "muted" }, x.name + " "), h("span", { class: "mono" }, x.value)];
-      const parts = [part(d.new_findings, tr("new findings", "temuan baru"), f), part(d.fixed_findings, tr("findings gone", "temuan hilang"), f), part(d.added, tr("new assets", "aset baru"), a), part(d.removed, tr("assets gone", "aset hilang"), a)].flat();
+      const parts = [part(d.new_findings, tr("New findings"), f), part(d.fixed_findings, tr("Findings gone"), f), part(d.added, tr("New assets"), a), part(d.removed, tr("Assets gone"), a)].flat();
       const n = [d.new_findings, d.fixed_findings, d.added, d.removed].map((x) => x.length);
-      since.replaceChildren(h("details", { class: "since" }, h("summary", {}, tr(`Since ${d.when}: `, `Sejak ${d.when}: `), parts.length ? tr(`${n[0]} new findings, ${n[1]} gone; ${n[2]} new assets, ${n[3]} gone`, `${n[0]} temuan baru, ${n[1]} hilang; ${n[2]} aset baru, ${n[3]} hilang`) : tr("nothing changed", "tidak ada perubahan")), parts));
+      since.replaceChildren(h("details", { class: "since" }, h("summary", {}, tr("Since {when}: ", { when: d.when }), parts.length ? tr("findings: {new} new, {gone} gone; assets: {assets} new, {lost} gone", { new: n[0], gone: n[1], assets: n[2], lost: n[3] }) : tr("nothing changed")), parts));
     }
 
     const refresh = async () => {
@@ -455,7 +459,7 @@
         if (before?.running) {
           treeAt = assetsAt = -2; draw();
           const worst = next.levels.filter((l) => ["critical", "high"].includes(l.name)).reduce((n, l) => n + l.count, 0);
-          say(tr(`Finished: ${worst} serious findings.`, `Selesai: ${worst} temuan serius.`));
+          say(tr("Finished. Serious findings: {count}", { count: worst }));
         }
         attempt(drawSince)();
       }
@@ -470,8 +474,8 @@
   }
 
   function reports(s) {
-    const about = { html: tr("one page with everything, opens in any browser", "satu halaman lengkap, terbuka di browser apa pun"), md: "Markdown", json: tr("complete data", "data lengkap"), jsonl: tr("one record per line", "satu record per baris"), csv: tr("for spreadsheets", "untuk spreadsheet"), sarif: tr("for code-scanning dashboards", "untuk dasbor code scanning"), txt: tr("plain text", "teks biasa") };
-    dialog([h("h2", {}, tr("Download the report", "Unduh laporan")), h("div", { class: "formats" }, Object.entries(about).map(([k, v]) => h("a", { href: `/api/scans/${s.id}/report.${k}`, download: "" }, h("b", {}, k), v)))]);
+    const about = { html: tr("one page with everything, opens in any browser"), md: "Markdown", json: tr("complete data"), jsonl: tr("one record per line"), csv: tr("for spreadsheets"), sarif: tr("for code-scanning dashboards"), txt: tr("plain text") };
+    dialog([h("h2", {}, tr("Download the report")), h("div", { class: "formats" }, Object.entries(about).map(([k, v]) => h("a", { href: `/api/scans/${s.id}/report.${k}`, download: "" }, h("b", {}, k), v)))]);
   }
 
   // ---- starting a scan ----------------------------------------------------
@@ -499,16 +503,16 @@
   async function homePage() {
     const state = await api("state");
     let depth = state.profile;
-    const hint = h("p", { class: "hint", role: "status" }, tr("The type of target is recognised by itself.", "Jenis target dikenali sendiri."));
-    const target = h("input", { name: "target", required: true, autofocus: true, autocomplete: "off", autocapitalize: "none", spellcheck: "false", placeholder: tr("example.com, 8.8.8.8, +62812…, name@mail.com, @username", "example.com, 8.8.8.8, +62812…, nama@mail.com, @username"), "aria-label": "Target", oninput: later(() => look(), 250) });
+    const hint = h("p", { class: "hint", role: "status" }, tr("The type of target is recognised by itself."));
+    const target = h("input", { name: "target", required: true, autofocus: true, autocomplete: "off", autocapitalize: "none", spellcheck: "false", placeholder: tr("example.com, 8.8.8.8, +62812…, name@mail.com, @username"), "aria-label": tr("Target"), dir: "auto", oninput: later(() => look(), 250) });
     const look = attempt(async () => {
       hint.classList.remove("wrong");
       const text = target.value.trim();
-      if (!text) { hint.textContent = tr("The type of target is recognised by itself.", "Jenis target dikenali sendiri."); return; }
+      if (!text) { hint.textContent = tr("The type of target is recognised by itself."); return; }
       const d = await api(`detect?${new URLSearchParams({ target: text, profile: depth })}`);
       if (target.value.trim() !== text) return;
       hint.classList.toggle("wrong", Boolean(d.error));
-      hint.textContent = d.error || `${d.kind} · ${d.modules} ${tr("modules", "modul")}${d.asks ? " · " + tr("will ask for your permission", "akan meminta izin Anda") : ""}`;
+      hint.textContent = d.error || `${d.kind} · ${d.modules} ${tr("modules")}${d.asks ? " · " + tr("will ask for your permission") : ""}`;
     });
     const extra = {};
     const field = (name, text, place, area) => { extra[name] = h(area ? "textarea" : "input", { placeholder: place, rows: area ? "2" : undefined, spellcheck: "false" }); return h("label", {}, text, extra[name]); };
@@ -516,30 +520,30 @@
     const go = (wish) => begin({ profile: depth, ...options(), ...wish });
     const picker = h("input", { type: "file", hidden: true, onchange: () => picker.files[0] && upload(picker.files[0]) });
     const form = h("form", { class: "ask", onsubmit: (e) => { e.preventDefault(); go({ target: target.value }); } },
-      h("div", { class: "line" }, target, h("button", { class: "main" }, tr("Scan", "Pindai"))), hint,
-      h("fieldset", { class: "depths" }, h("legend", { class: "sr" }, tr("Depth", "Kedalaman")), state.profiles.map((p) => h("label", {}, h("input", { type: "radio", name: "depth", value: p.name, checked: p.name === depth, onchange: () => { depth = p.name; look(); } }), h("b", {}, `${p.karat}K`), p.title, h("span", {}, p.about)))),
-      h("details", { class: "more" }, h("summary", {}, tr("More options", "Opsi lain")), h("div", { class: "fields" },
-        field("header", tr("Extra headers, one per line", "Header tambahan, satu per baris"), "Cookie: session=…", true),
-        field("exclude", tr("Never touch: hosts or paths, one per line", "Jangan disentuh: host atau path, satu per baris"), "/logout\nstaging.example.com", true),
-        field("include", tr("Also in scope, one host per line", "Ikut dalam cakupan, satu host per baris"), "example.net", true),
-        field("skip", tr("Leave out these modules", "Lewati modul ini"), "udp, shots"),
-        field("ports", "Port", "80,443,8000-9000 / top100 / all"),
-        field("rps", tr("Most requests per second", "Request maksimal per detik"), "20"))),
+      h("div", { class: "line" }, target, h("button", { class: "main" }, tr("Scan"))), hint,
+      h("fieldset", { class: "depths" }, h("legend", { class: "sr" }, tr("Depth")), state.profiles.map((p) => h("label", {}, h("input", { type: "radio", name: "depth", value: p.name, checked: p.name === depth, onchange: () => { depth = p.name; look(); } }), h("b", {}, `${p.karat}K`), p.title, h("span", {}, p.about)))),
+      h("details", { class: "more" }, h("summary", {}, tr("More options")), h("div", { class: "fields" },
+        field("header", tr("Extra headers, one per line"), "Cookie: session=…", true),
+        field("exclude", tr("Never touch: hosts or paths, one per line"), "/logout\nstaging.example.com", true),
+        field("include", tr("Also in scope, one host per line"), "example.net", true),
+        field("skip", tr("Leave out these modules"), "udp, shots"),
+        field("ports", tr("Ports"), "80,443,8000-9000 / top100 / all"),
+        field("rps", tr("Most requests per second"), "20"))),
       h("div", { class: "quick" },
         h("button", { type: "button", onclick: () => go({ target: "wifi", kind: "wifi" }) }, "WiFi"),
-        h("button", { type: "button", onclick: () => go({ target: "lan", kind: "lan" }) }, tr("My network", "Jaringan saya")),
-        h("button", { type: "button", onclick: () => picker.click() }, tr("Check a file", "Periksa berkas")), picker,
-        h("button", { type: "button", onclick: attempt(async () => go(await api("practice", "POST"))) }, tr("Practice site", "Situs latihan"))));
+        h("button", { type: "button", onclick: () => go({ target: "lan", kind: "lan" }) }, tr("My network")),
+        h("button", { type: "button", onclick: () => picker.click() }, tr("Check a file")), picker,
+        h("button", { type: "button", onclick: attempt(async () => go(await api("practice", "POST"))) }, tr("Practice site"))));
     const recent = h("tbody", {}, state.recent.map((r) => h("tr", { class: "click", onclick: () => (location.hash = `#/scan/${r.id}`) },
       h("td", { class: "muted num optional" }, r.when), h("td", { class: "value" }, h("a", { href: `#/scan/${r.id}` }, r.target)), h("td", { class: "optional" }, r.depth), h("td", { class: "num" }, r.score ?? "-"),
       h("td", {}, r.levels.map((l) => [sign(l.name), h("span", { class: "sr" }, l.name), `${l.count} `])))));
     return { element: h("main", { class: "home" },
-      h("div", { class: "hero" }, h("div", { class: "element", "aria-hidden": "true" }, h("small", {}, "79"), h("b", {}, "Au"), h("small", {}, "196.97")), h("div", {}, h("h1", {}, tr("What do you want to look into?", "Apa yang ingin Anda telusuri?")), h("p", { class: "muted" }, tr("Web sites, networks, WiFi, phone numbers, emails, usernames and files.", "Situs web, jaringan, WiFi, nomor telepon, email, username, dan berkas.")))),
+      h("div", { class: "hero" }, h("div", { class: "element", "aria-hidden": "true" }, h("small", {}, "79"), h("b", {}, "Au"), h("small", {}, "196.97")), h("div", {}, h("h1", {}, tr("What do you want to look into?")), h("p", { class: "muted" }, tr("Web sites, networks, WiFi, phone numbers, emails, usernames and files.")))),
       form,
-      state.running.length ? h("section", {}, h("h2", {}, tr("Running", "Sedang berjalan")), h("ul", {}, state.running.map((r) => h("li", {}, h("a", { href: `#/scan/${r.id}`, class: "mono" }, r.target))))) : null,
-      h("section", {}, h("h2", {}, tr("Recent scans", "Pemindaian terakhir")), state.recent.length
-        ? h("div", { class: "wrap" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", { class: "optional" }, tr("When", "Waktu")), h("th", {}, "Target"), h("th", { class: "optional" }, tr("Depth", "Kedalaman")), h("th", {}, tr("Score", "Skor")), h("th", {}, tr("Findings", "Temuan")))), recent))
-        : h("p", { class: "empty" }, tr("None yet. The practice site is a good start.", "Belum ada. Situs latihan cocok untuk mulai.")))) };
+      state.running.length ? h("section", {}, h("h2", {}, tr("Running")), h("ul", {}, state.running.map((r) => h("li", {}, h("a", { href: `#/scan/${r.id}`, class: "mono" }, r.target))))) : null,
+      h("section", {}, h("h2", {}, tr("Recent scans")), state.recent.length
+        ? h("div", { class: "wrap" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", { class: "optional" }, tr("When")), h("th", {}, tr("Target")), h("th", { class: "optional" }, tr("Depth")), h("th", {}, tr("Score")), h("th", {}, tr("Findings")))), recent))
+        : h("p", { class: "empty" }, tr("None yet. The practice site is a good start.")))) };
   }
 
   async function guidePage(name) {
@@ -549,45 +553,66 @@
     const text = h("article", {});
     text.innerHTML = page.html; // the manual that ships with AuRecon, raw HTML is off in its renderer
     text.querySelectorAll("a[href^=http]").forEach((a) => { a.target = "_blank"; a.rel = "noopener noreferrer"; });
-    return { element: h("main", { class: "guide" }, h("nav", { "aria-label": tr("Topics", "Topik") }, topics.map((t) => h("a", { href: `#/guide/${t.name}`, "aria-current": t.name === here ? "page" : undefined }, t.title))), text) };
+    return { element: h("main", { class: "guide" }, h("nav", { "aria-label": tr("Topics") }, topics.map((t) => h("a", { href: `#/guide/${t.name}`, "aria-current": t.name === here ? "page" : undefined }, t.title))), text) };
   }
 
   async function settingsPage() {
     const all = await api("settings");
-    const names = { general: tr("General", "Umum"), scan: tr("Scanning", "Pemindaian"), network: tr("Network", "Jaringan"), keys: tr("API keys (optional, for more sources)", "API key (opsional, menambah sumber)") };
+    const names = { general: tr("General"), scan: tr("Scanning"), network: tr("Network"), keys: tr("API keys (optional, for more sources)") };
     const fields = new Map();
     const form = h("form", { onsubmit: attempt(async (e) => {
       e.preventDefault();
       const change = {};
       for (const [name, [el, before]] of fields) { const now = el.type === "checkbox" ? el.checked : el.value; if (now !== before) change[name] = now; }
-      if (Object.keys(change).length) { await api("settings", "PUT", change); location.reload(); } else say(tr("Nothing changed.", "Tidak ada yang berubah."));
+      if (Object.keys(change).length) { await api("settings", "PUT", change); location.reload(); } else say(tr("Nothing changed."));
     }) });
     let group = "";
     for (const s of all) {
       const part = s.name.split(".")[0];
       if (part !== group) { group = part; form.append(h("h2", { class: "section" }, names[part] || part)); }
       let el;
-      if (s.type === "choice") { el = h("select", {}, s.choices.map((c) => h("option", { value: c }, c))); el.value = s.value; }
+      if (s.type === "choice") { el = h("select", {}, s.choices.map(([value, text]) => h("option", { value }, text))); el.value = s.value; }
       else if (s.type === "switch") el = h("input", { type: "checkbox", checked: s.value });
-      else if (s.type === "key") el = h("input", { type: "password", autocomplete: "off", placeholder: s.set ? tr("stored; type to replace, or a space to remove", "tersimpan; ketik untuk mengganti, atau spasi untuk menghapus") : "" });
+      else if (s.type === "key") el = h("input", { type: "password", autocomplete: "off", placeholder: s.set ? tr("stored; type to replace, or a space to remove") : "" });
       else el = h("input", { type: s.type === "number" ? "number" : "text", value: String(s.value), min: "0" });
       fields.set(s.name, [el, s.type === "switch" ? s.value : s.type === "key" ? "" : String(s.value)]);
       form.append(h("label", { class: "setting" }, h("span", {}, s.about, h("br", {}), h("code", { class: "muted" }, s.name)), el));
     }
-    form.append(h("p", { class: "section" }, h("button", { class: "main" }, tr("Save", "Simpan"))));
-    const state = h("div", {}, h("p", { class: "muted" }, tr("Checking …", "Memeriksa …")));
+    form.append(h("p", { class: "section" }, h("button", { class: "main" }, tr("Save"))));
+    const state = h("div", {}, h("p", { class: "muted" }, tr("Checking …")));
     attempt(async () => {
       const marks = { good: "✓", hint: "!", bad: "✗" };
       state.replaceChildren(...(await api("doctor")).map((c) => h("div", { class: "check" }, h("span", { class: c.state }, marks[c.state]), h("b", {}, c.name), h("p", {}, c.text, c.advice && [h("br", {}), h("span", { class: "muted" }, c.advice)]))));
     })();
-    return { element: h("main", {}, h("h1", {}, tr("Settings", "Pengaturan")), form, h("h2", { class: "section" }, tr("This installation", "Instalasi ini")), state) };
+    return { element: h("main", {}, h("h1", {}, tr("Settings")), form, h("h2", { class: "section" }, tr("This installation")), state) };
+  }
+
+  async function lawsPage() {
+    const list = h("div", {}), about = h("p", { class: "muted" });
+    const search = h("input", { type: "search", dir: "auto", placeholder: tr("Country, continent, topic or any word"), "aria-label": tr("Country, continent, topic or any word"), oninput: later(() => draw(), 200) });
+    const one = (x) => h("div", {},
+      h("p", {}, link(x.url, x.name)), x.other && h("p", { class: "muted" }, h("bdi", {}, x.other)),
+      h("p", { class: "refs" }, x.refs.map(([topic, ref]) => h("span", {}, h("b", {}, topic), ref && [" ", h("bdi", {}, ref)]))), x.note && h("p", { class: "refs" }, x.note));
+    const draw = attempt(async () => {
+      const text = search.value.trim();
+      const found = await api(`laws?${new URLSearchParams({ q: text })}`);
+      if (search.value.trim() !== text) return;
+      about.textContent = found.about;
+      list.replaceChildren(...found.groups.map((g) => h("section", {}, h("h2", { class: "section" }, g.name), g.places.map((p) => h("div", { class: "law" }, h("h3", {}, p.name), h("div", {}, p.laws.map(one)))))));
+      if (!found.groups.length) list.replaceChildren(h("p", { class: "empty" }, found.missing));
+    });
+    await draw();
+    return { element: h("main", {}, h("h1", {}, tr("Laws")), h("p", {}, tr("Which law and which article forbids unauthorised access, and what else a tester has to know.")), about, h("div", { class: "tools" }, search), list) };
   }
 
   // ---- frame --------------------------------------------------------------
 
+  const speak = () => h("select", { "aria-label": tr("Language"), onchange: attempt(async (e) => { await api("settings", "PUT", { "general.language": e.target.value }); location.reload(); }) },
+    words.languages.map(([code, name]) => h("option", { value: code, lang: code, selected: code === words.language }, name)));
   const frame = (page, home) => app.replaceChildren(
     h("header", { class: "bar" }, h("a", { class: "brand", href: home ? "#/" : undefined }, h("span", { class: "mark", "aria-hidden": "true" }, "Au"), "AuRecon"),
-      home && h("nav", {}, [["#/", tr("Scans", "Pemindaian")], ["#/guide/", tr("Guide", "Panduan")], ["#/settings", tr("Settings", "Pengaturan")]].map(([to, text]) => h("a", { href: to, "aria-current": (to === "#/" ? !/^#\/(guide|settings)/.test(location.hash) : location.hash.startsWith(to)) ? "page" : undefined }, text)))),
+      home && h("nav", {}, [["#/", tr("Scans")], ["#/guide/", tr("Guide")], ["#/laws", tr("Laws")], ["#/settings", tr("Settings")]].map(([to, text]) => h("a", { href: to, "aria-current": (to === "#/" ? !/^#\/(guide|laws|settings)/.test(location.hash) : location.hash.startsWith(to)) ? "page" : undefined }, text))),
+      home && speak()),
     page);
 
   const embedded = document.getElementById("data");
@@ -603,7 +628,7 @@
     current?.leave?.();
     const [, page, name] = location.hash.split("/");
     try {
-      current = page === "scan" ? scanPage(server(name)) : page === "guide" ? await guidePage(name) : page === "settings" ? await settingsPage() : await homePage();
+      current = page === "scan" ? scanPage(server(name)) : page === "guide" ? await guidePage(name) : page === "laws" ? await lawsPage() : page === "settings" ? await settingsPage() : await homePage();
       if (page !== "scan") document.title = "AuRecon";
     } catch (e) {
       current = { element: h("main", {}, h("p", { class: "empty" }, e.message)) };

@@ -54,7 +54,7 @@ async def fetch(which: str, urls: list[str] | None = None, report: Callable[[str
     finally:
         await http.close()
     if len(words) < 100:
-        raise ListError(tr("the download does not look like a word list", "unduhannya tidak seperti daftar kata"))
+        raise ListError(tr("the download does not look like a word list"))
     paths.ensure(paths.cache_dir())
     target = place(which)
     part = target.with_suffix(".part")

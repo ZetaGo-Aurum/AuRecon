@@ -90,12 +90,12 @@ def normalise_host(host: str) -> str:
     try:
         ascii_host = host if host.isascii() else _idna(host)
     except UnicodeError:
-        raise TargetError(tr(f"'{host}' is not a valid host name", f"'{host}' bukan nama host yang valid")) from None
+        raise TargetError(tr("'{host}' is not a valid host name", host=host)) from None
     labels = ascii_host.split(".")
     if not ascii_host or len(ascii_host) > 253 or not all(_LABEL.match(x) for x in labels):
-        raise TargetError(tr(f"'{host}' is not a valid host name", f"'{host}' bukan nama host yang valid"))
+        raise TargetError(tr("'{host}' is not a valid host name", host=host))
     if labels[-1].isdigit():
-        raise TargetError(tr(f"'{host}' is not a valid IP address", f"'{host}' bukan alamat IP yang valid"))
+        raise TargetError(tr("'{host}' is not a valid IP address", host=host))
     return ascii_host
 
 
@@ -116,13 +116,13 @@ def web_target(raw: str) -> Target:
     explicit = "://" in text
     parts = urlsplit(text if explicit else f"//{text}")
     if explicit and parts.scheme.lower() not in ("http", "https"):
-        raise TargetError(tr(f"unsupported scheme '{parts.scheme}'", f"skema '{parts.scheme}' tidak didukung"))
+        raise TargetError(tr("unsupported scheme '{scheme}'", scheme=parts.scheme))
     try:
         port = parts.port
     except ValueError:
-        raise TargetError(tr(f"bad port in '{raw}'", f"port salah pada '{raw}'")) from None
+        raise TargetError(tr("bad port in '{raw}'", raw=raw)) from None
     if not parts.hostname:
-        raise TargetError(tr(f"no host name in '{raw}'", f"tidak ada nama host pada '{raw}'"))
+        raise TargetError(tr("no host name in '{raw}'", raw=raw))
     host = normalise_host(parts.hostname)
     shown = f"[{host}]" if ":" in host else host
     url = ""
@@ -139,7 +139,7 @@ def detect(raw: str) -> Target:
     """Best guess for a bare argument: `aurecon <anything>`."""
     text = raw.strip()
     if not text:
-        raise TargetError(tr("empty target", "target kosong"))
+        raise TargetError(tr("empty target"))
     if text.lower() in ("wifi", "lan"):
         return Target(text.lower(), "local")
     if "://" in text:
@@ -170,10 +170,7 @@ def detect(raw: str) -> Target:
     if "." in host or host == "localhost" or re.search(r":\d+", text):
         return web_target(text)
     raise TargetError(
-        tr(
-            f"'{raw}' is not something I recognise. Try example.com, 8.8.8.8, +62812..., name@mail.com or @username",
-            f"'{raw}' tidak dikenali. Coba example.com, 8.8.8.8, +62812..., nama@mail.com, atau @username",
-        )
+        tr("'{raw}' is not something I recognise. Try example.com, 8.8.8.8, +62812..., name@mail.com or @username", raw=raw)
     )
 
 

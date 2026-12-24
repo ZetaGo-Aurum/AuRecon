@@ -144,8 +144,8 @@ def key_bits(record: str) -> int:
 
 @module(
     "dns",
-    T("DNS records", "Record DNS"),
-    T("Addresses, mail and name servers, SPF, DMARC, DKIM, CAA, DNSSEC", "Alamat, mail dan name server, SPF, DMARC, DKIM, CAA, DNSSEC"),
+    T("DNS records"),
+    T("Addresses, mail and name servers, SPF, DMARC, DKIM, CAA, DNSSEC"),
     contact=Contact.PASSIVE,
 )
 async def records(ctx: Context) -> None:
@@ -153,12 +153,12 @@ async def records(ctx: Context) -> None:
         return
     await ctx.dns.check()
     if ctx.dns.state not in ("ok", ""):
-        how = tr("switched to DNS over HTTPS", "beralih ke DNS lewat HTTPS") if ctx.dns.doh else tr("answers may be wrong", "jawaban bisa keliru")
+        how = tr("switched to DNS over HTTPS") if ctx.dns.doh else tr("answers may be wrong")
         reason = {
-            "silent": tr("the DNS server does not answer", "server DNS tidak menjawab"),
-            "filtered": tr("this network filters DNS", "jaringan ini menyaring DNS"),
-            "rewritten": tr("this network rewrites DNS answers", "jaringan ini mengubah jawaban DNS"),
-            "intercepted": tr("this network intercepts DNS", "jaringan ini mencegat DNS"),
+            "silent": tr("the DNS server does not answer"),
+            "filtered": tr("this network filters DNS"),
+            "rewritten": tr("this network rewrites DNS answers"),
+            "intercepted": tr("this network intercepts DNS"),
         }[ctx.dns.state]
         ctx.log("warn", f"{reason}, {how}")
     host, apex = ctx.target, registrable(ctx.target)
@@ -212,9 +212,9 @@ async def _mail(ctx: Context, host: str, apex: str, mx: list[str], txt: list[str
 
     spf = [t for t in txt if t.lower().startswith("v=spf1")]
     if not spf:
-        ctx.find("mail-no-spf", domain, tr("has mail servers", "punya mail server") if mx else tr("no mail servers either", "mail server juga tidak ada"))
+        ctx.find("mail-no-spf", domain, tr("has mail servers") if mx else tr("no mail servers either"))
     elif len(spf) > 1:
-        ctx.find("mail-spf-broken", domain, " | ".join(spf), reason=tr("There are several SPF records.", "Ada beberapa record SPF."))
+        ctx.find("mail-spf-broken", domain, " | ".join(spf), reason=tr("There are several SPF records."))
     else:
         ending = re.search(r"([+?~-]?)all\s*$", spf[0], re.IGNORECASE)
         if ending and ending.group(1) in ("", "+", "?"):
@@ -222,7 +222,7 @@ async def _mail(ctx: Context, host: str, apex: str, mx: list[str], txt: list[str
             ctx.find("mail-spf-open", domain, spf[0], severity=level, all=ending.group(0).strip())
         count, hosts = await spf_lookups(ctx, host)
         if count > 10:
-            reason = tr(f"It needs {count} DNS lookups, 10 are allowed.", f"Butuh {count} pencarian DNS, batasnya 10.")
+            reason = tr("It needs {count} DNS lookups, 10 are allowed.", count=count)
             ctx.find("mail-spf-broken", domain, spf[0], reason=reason)
         for name in dict.fromkeys(filter(None, map(provider, hosts))):
             ctx.add("tech", name, domain, category="mail", evidence="SPF")
@@ -281,7 +281,7 @@ def read_rdap(raw: dict[str, Any]) -> dict[str, Any]:
 
     def walk(entities: list[dict[str, Any]]) -> None:
         for e in entities:
-            card = {}
+            card: dict[str, str] = {}
             for item in (e.get("vcardArray") or [None, []])[1]:
                 if len(item) > 3 and isinstance(item[3], str) and item[3]:
                     card.setdefault(item[0], item[3])
@@ -349,8 +349,8 @@ async def registration(ctx: Context, domain: str) -> dict[str, Any]:
 
 @module(
     "whois",
-    T("Registration", "Data registrasi"),
-    T("Registrar, dates and owner from RDAP or WHOIS", "Registrar, tanggal, dan pemilik dari RDAP atau WHOIS"),
+    T("Registration"),
+    T("Registrar, dates and owner from RDAP or WHOIS"),
     contact=Contact.PASSIVE,
 )
 async def registered(ctx: Context) -> None:
@@ -359,7 +359,7 @@ async def registered(ctx: Context) -> None:
         return
     info = await registration(ctx, domain)
     if not info:
-        ctx.log("info", tr(f"no registration data for {domain}", f"tidak ada data registrasi untuk {domain}"))
+        ctx.log("info", tr("no registration data for {domain}", domain=domain))
         return
     ctx.add(*ctx.root.split(":", 1), registration=info)
     if (expires := _date(str(info.get("expires", "")))) and domain == ctx.target:
@@ -379,8 +379,8 @@ def _transfer(domain: str, ip: str) -> list[tuple[str, str, str]]:
 
 @module(
     "axfr",
-    T("Zone transfer", "Zone transfer"),
-    T("Asks every name server for the whole zone", "Meminta seluruh zona ke setiap name server"),
+    T("Zone transfer"),
+    T("Asks every name server for the whole zone"),
     contact=Contact.ACTIVE,
     after=("dns",),
 )

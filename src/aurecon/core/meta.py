@@ -250,9 +250,9 @@ def _pdf(data: bytes, m: Metadata) -> None:
             continue
         body = data[start + 6 :].lstrip(b"\r\n") if start + 6 < len(data) else b""
         try:
-            text = zlib.decompressobj().decompress(body, 8 << 20)
-            budget -= len(text)
-            chunks.append(text)
+            plain = zlib.decompressobj().decompress(body, 8 << 20)
+            budget -= len(plain)
+            chunks.append(plain)
         except zlib.error:
             pass
     encrypted = b"/Encrypt" in data

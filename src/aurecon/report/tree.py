@@ -24,10 +24,10 @@ PLACES = ("url", "endpoint", "document", "script", "form")
 # The order in which the branches of a node appear.
 ORDER = ("site", "subdomain", "ip", "port", "wifi", "tech", "cert", "secret", "bucket", "nameserver", "mailserver", "record", "email", "phone", "account", "param", "external", *KINDS)
 GROUPS = {
-    "tech": T("Technology", "Teknologi"),
-    "record": T("DNS records", "Record DNS"),
-    "external": T("External", "Luar"),
-    "account": T("Accounts", "Akun"),
+    "tech": T("Technology"),
+    "record": T("DNS records"),
+    "external": T("External"),
+    "account": T("Accounts"),
 }
 
 
@@ -106,7 +106,7 @@ class _Builder:
             node.children += self.folders(a.value)
         elif a.kind in ("domain", "subdomain", "ip"):
             for origin in [o for o in self.places if o not in self.sites and urlsplit(o).hostname == a.value]:
-                groups["site"].append(Node(origin, "site", tr("not visited", "tidak dikunjungi"), "", None, self.folders(origin)))
+                groups["site"].append(Node(origin, "site", tr("not visited"), "", None, self.folders(origin)))
         elif a.kind == "document":
             for origin in list(self.places) if a is self.root else ():
                 groups["external"].append(Node(origin, "external", "", "", None, self.folders(origin)))
@@ -187,7 +187,7 @@ class _Builder:
                 note.append(f"x{variants}")
             for a, _ in found[1:]:
                 if a.kind == "form":
-                    note.append(f"{tr('form', 'formulir')} {a.value.split(' ', 1)[0]} ({summary(a, 60)})")
+                    note.append(f"{tr('form')} {a.value.split(' ', 1)[0]} ({summary(a, 60)})")
             levels = [self.worst[a.key] for a, _ in found if a.key in self.worst]
             node = Node(label, best.kind, clean(" · ".join(x for x in note if x), 160), best.key, max(levels, default=None))
         node.children = [self.place(n, i) for n, i in self.merged(item.get("below", {}))]
@@ -205,7 +205,7 @@ def build(r: ScanResult) -> Node:
     b = _Builder(r)
     top = b.node(b.root)
     if top.kind in ("host", "wifi"):
-        top.label = {"wifi": tr("WiFi around you", "WiFi di sekitar Anda"), "lan": tr("Local network", "Jaringan lokal")}.get(r.kind, r.target)
+        top.label = {"wifi": tr("WiFi around you"), "lan": tr("Local network")}.get(r.kind, r.target)
     _settle(top)
     return top
 

@@ -85,8 +85,8 @@ def matching(nets: list[Network], pattern: str) -> list[Network]:
 
 @module(
     "wifi",
-    T("WiFi networks", "Jaringan WiFi"),
-    T("Networks in range, their protection, and crowded channels", "Jaringan di sekitar, perlindungannya, dan kanal yang padat"),
+    T("WiFi networks"),
+    T("Networks in range, their protection, and crowded channels"),
     kinds=("wifi",),
     contact=Contact.PASSIVE,
 )
@@ -100,13 +100,13 @@ async def wifi(ctx: Context) -> None:
     for i, n in enumerate(sorted(nets, key=lambda n: -(n.get("signal") or -999))):
         facts = {k: v for k, v in n.items() if k not in ("t", "bssid", "vendor_ouis")}
         # Android and macOS may hide the hardware address; names alone are not unique.
-        key = n.get("bssid") if str(n.get("bssid") or "") not in ("", "02:00:00:00:00:00") else f"{n.get('ssid') or '?'} #{i + 1}"
+        key = str(n["bssid"]) if n.get("bssid") not in (None, "", "02:00:00:00:00:00") else f"{n.get('ssid') or '?'} #{i + 1}"
         assets[id(n)] = ctx.add("wifi", key, ctx.root, **facts, vendor=vendor(str(n.get("bssid") or "")), focus=True if id(n) in mine and len(chosen) < len(nets) else None)
     for n in nets:
         for name in verdicts(n):
             own = id(n) in mine
             if own or name in ("wifi-open", "wifi-wep"):
-                ctx.find(name, assets[id(n)], f"{n.get('ssid') or tr('hidden', 'tersembunyi')} ({n.get('security')})", severity=None if own else Severity.INFO)
+                ctx.find(name, assets[id(n)], f"{n.get('ssid') or tr('hidden')} ({n.get('security')})", severity=None if own else Severity.INFO)
     for ssid, weak, strong, where in twins(chosen):
         first = next(n for n in chosen if n.get("ssid") == ssid)
         ctx.find("wifi-twin", assets[id(first)], ", ".join(where[:8]), ssid=ssid, a=weak, b=strong)
@@ -116,5 +116,5 @@ async def wifi(ctx: Context) -> None:
             count, better = crowding(others, n["channel"])
             if count >= 4 and better != n["channel"]:
                 ctx.find("wifi-crowded", assets[id(n)], channel=n["channel"], count=count, better=better)
-    strong = sum(1 for n in nets if "WPA2" in str(n.get("security")) or "WPA3" in str(n.get("security")))
-    ctx.note(tr(f"{len(nets)} networks, {strong} with WPA2 or WPA3", f"{len(nets)} jaringan, {strong} memakai WPA2 atau WPA3"))
+    safe = sum(1 for n in nets if "WPA2" in str(n.get("security")) or "WPA3" in str(n.get("security")))
+    ctx.note(tr("{count} networks, {strong} with WPA2 or WPA3", count=len(nets), strong=safe))

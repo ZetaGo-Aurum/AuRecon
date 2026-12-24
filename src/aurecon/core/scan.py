@@ -219,7 +219,7 @@ class Scan:
     def overflow(self, module: str) -> None:
         if not self._full:
             self._full = True
-            self.log("warn", module, tr(f"stopped recording after {MAX_ASSETS} assets", f"berhenti mencatat setelah {MAX_ASSETS} aset"))
+            self.log("warn", module, tr("stopped recording after {count} assets", count=MAX_ASSETS))
 
     def pulse(self) -> None:
         """Wakes every module that waits for new assets."""
@@ -279,7 +279,7 @@ class Scan:
             pending = set(self._tasks.values())
             _, pending = await asyncio.wait(pending, timeout=limit or None) if pending else (None, set())
             if pending:
-                self.log("warn", "scan", tr("time limit reached", "batas waktu tercapai"))
+                self.log("warn", "scan", tr("time limit reached"))
                 self.cancel()
                 await asyncio.wait(pending)
         except asyncio.CancelledError:

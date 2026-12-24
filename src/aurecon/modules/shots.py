@@ -37,8 +37,8 @@ def browser() -> str:
 
 @module(
     "shots",
-    T("Screenshots", "Tangkapan layar"),
-    T("A picture of every site, if Chrome, Chromium or Edge is installed", "Gambar setiap situs, bila Chrome, Chromium, atau Edge terpasang"),
+    T("Screenshots"),
+    T("A picture of every site, if Chrome, Chromium or Edge is installed"),
     kinds=("web", "ip", "net"),
     level=3,
     after=("probe", "webports", "sweep"),
@@ -47,7 +47,7 @@ def browser() -> str:
 async def shots(ctx: Context) -> None:
     program = browser()
     if not program:
-        ctx.log("info", tr("no Chrome, Chromium or Edge found, screenshots left out", "Chrome, Chromium, atau Edge tidak ada, tangkapan layar dilewati"))
+        ctx.log("info", tr("no Chrome, Chromium or Edge found, screenshots left out"))
         return
     folder = paths.ensure(paths.data_dir() / "shots" / ctx.result.id)
     sites = [s for s in ctx.result.of("site") if not s.data.get("twin") and int(s.data.get("status", 0)) < 500][: max(8, ctx.limit("sites"))]
@@ -81,4 +81,4 @@ async def shots(ctx: Context) -> None:
         ctx.progress(done, len(sites))
 
     await asyncio.gather(*(one(i, s) for i, s in enumerate(sites)))
-    ctx.note(tr(f"{done} pictures", f"{done} gambar"))
+    ctx.note(tr("{count} pictures", count=done))

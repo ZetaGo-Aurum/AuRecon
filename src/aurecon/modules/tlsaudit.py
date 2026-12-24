@@ -71,15 +71,15 @@ async def inspect(ctx: Context, asset: Asset, host: str, port: int, name: str, t
         for kind, ok in zip(kinds, found, strict=True):
             if ok:
                 level = {"no forward secrecy": Severity.INFO, "3DES": Severity.LOW}.get(kind)
-                shown = tr(kind, "tanpa forward secrecy") if kind == "no forward secrecy" else kind
+                shown = tr("no forward secrecy") if kind == "no forward secrecy" else kind
                 ctx.find("tls-weak-cipher", asset, severity=level, cipher=shown, name=kind)
     return cert.names
 
 
 @module(
     "tls",
-    T("Certificates and TLS", "Sertifikat dan TLS"),
-    T("Validity, names, protocol versions and weak ciphers", "Masa berlaku, nama, versi protokol, dan cipher lemah"),
+    T("Certificates and TLS"),
+    T("Validity, names, protocol versions and weak ciphers"),
     kinds=("web", "ip", "net"),
     needs=("probe", "webports"),
 )
@@ -92,7 +92,7 @@ async def tls(ctx: Context) -> None:
     async def one(asset: Asset, host: str, port: int, name: str) -> None:
         async with gate:
             names.update(await inspect(ctx, asset, host, port, name, ctx.contact == Contact.ACTIVE))
-            ctx.progress(len(seen), note=tr(f"{len(ctx.result.of('cert'))} certificates", f"{len(ctx.result.of('cert'))} sertifikat"))
+            ctx.progress(len(seen), note=tr("{count} certificates", count=len(ctx.result.of('cert'))))
 
     async with Crew() as crew:
         async for site in ctx.each("site", "probe", "webports"):

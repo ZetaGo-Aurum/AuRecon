@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from aurecon.core import paths
-from aurecon.core.i18n import T
+from aurecon.core.i18n import LANGUAGES, T, find, tr
 
 if sys.version_info >= (3, 11):
     import tomllib
@@ -20,35 +20,35 @@ else:  # pragma: no cover - exercised on Python 3.10 only
 
 # section.key -> (default, description)
 SETTINGS: dict[str, tuple[Any, T]] = {
-    "general.language": ("auto", T("Interface language: auto, en or id", "Bahasa tampilan: auto, en, atau id")),
-    "general.theme": ("gold", T("Theme: gold, white-gold or rose-gold", "Tema: gold, white-gold, atau rose-gold")),
-    "general.region": ("auto", T("Country for local phone numbers, e.g. ID", "Negara untuk nomor telepon lokal, mis. ID")),
-    "scan.profile": ("standard", T("Default depth: passive, quick, standard or deep", "Kedalaman bawaan: passive, quick, standard, atau deep")),
-    "scan.concurrency": (30, T("Parallel HTTP requests", "Jumlah request HTTP paralel")),
-    "scan.rps": (0, T("Requests per second, 0 = no fixed limit", "Request per detik, 0 = tanpa batas tetap")),
-    "scan.timeout": (12, T("Seconds to wait for a response", "Detik menunggu balasan")),
-    "scan.user_agent": ("", T("Own User-Agent, empty = AuRecon", "User-Agent sendiri, kosong = AuRecon")),
-    "scan.robots": (True, T("Follow robots.txt while crawling", "Patuhi robots.txt saat crawling")),
-    "scan.mask_secrets": (True, T("Hide the middle of found secrets", "Samarkan bagian tengah rahasia yang ditemukan")),
-    "network.proxy": ("", T("HTTP proxy, e.g. http://127.0.0.1:8080", "Proxy HTTP, mis. http://127.0.0.1:8080")),
-    "network.resolvers": ([], T("DNS servers, empty = system", "Server DNS, kosong = bawaan sistem")),
-    "network.doh": ("auto", T("DNS over HTTPS: auto, always or never", "DNS lewat HTTPS: auto, always, atau never")),
-    "network.doh_url": ("https://cloudflare-dns.com/dns-query", T("DNS over HTTPS server", "Server DNS lewat HTTPS")),
-    "keys.shodan": ("", T("Shodan API key", "API key Shodan")),
-    "keys.securitytrails": ("", T("SecurityTrails API key", "API key SecurityTrails")),
-    "keys.virustotal": ("", T("VirusTotal API key", "API key VirusTotal")),
-    "keys.otx": ("", T("AlienVault OTX API key", "API key AlienVault OTX")),
-    "keys.github": ("", T("GitHub token", "Token GitHub")),
-    "keys.chaos": ("", T("ProjectDiscovery Chaos API key", "API key ProjectDiscovery Chaos")),
-    "keys.urlscan": ("", T("urlscan.io API key", "API key urlscan.io")),
-    "keys.hibp": ("", T("Have I Been Pwned API key", "API key Have I Been Pwned")),
-    "keys.numverify": ("", T("Numverify API key", "API key Numverify")),
-    "keys.merklemap": ("", T("MerkleMap API key", "API key MerkleMap")),
-    "legal.accepted": (False, T("Terms of use accepted", "Ketentuan pemakaian sudah disetujui")),
+    "general.language": ("en", T("Language")),
+    "general.theme": ("gold", T("Theme")),
+    "general.region": ("auto", T("Your country, for local phone numbers and laws, e.g. ID")),
+    "scan.profile": ("standard", T("Default depth")),
+    "scan.concurrency": (30, T("Parallel HTTP requests")),
+    "scan.rps": (0, T("Requests per second, 0 = no fixed limit")),
+    "scan.timeout": (12, T("Seconds to wait for a response")),
+    "scan.user_agent": ("", T("Own User-Agent, empty = AuRecon")),
+    "scan.robots": (True, T("Follow robots.txt while crawling")),
+    "scan.mask_secrets": (True, T("Hide the middle of found secrets")),
+    "network.proxy": ("", T("HTTP proxy, e.g. http://127.0.0.1:8080")),
+    "network.resolvers": ([], T("DNS servers, empty = system")),
+    "network.doh": ("auto", T("DNS over HTTPS")),
+    "network.doh_url": ("https://cloudflare-dns.com/dns-query", T("DNS over HTTPS server")),
+    "keys.shodan": ("", T("Shodan API key")),
+    "keys.securitytrails": ("", T("SecurityTrails API key")),
+    "keys.virustotal": ("", T("VirusTotal API key")),
+    "keys.otx": ("", T("AlienVault OTX API key")),
+    "keys.github": ("", T("GitHub token")),
+    "keys.chaos": ("", T("ProjectDiscovery Chaos API key")),
+    "keys.urlscan": ("", T("urlscan.io API key")),
+    "keys.hibp": ("", T("Have I Been Pwned API key")),
+    "keys.numverify": ("", T("Numverify API key")),
+    "keys.merklemap": ("", T("MerkleMap API key")),
+    "legal.accepted": (False, T("Terms of use accepted")),
 }
 
 CHOICES: dict[str, tuple[str, ...]] = {
-    "general.language": ("auto", "en", "id"),
+    "general.language": ("auto", *LANGUAGES),
     "general.theme": ("gold", "white-gold", "rose-gold"),
     "scan.profile": ("passive", "quick", "standard", "deep"),
     "network.doh": ("auto", "always", "never"),
@@ -57,6 +57,13 @@ CHOICES: dict[str, tuple[str, ...]] = {
 
 class ConfigError(ValueError):
     pass
+
+
+def choice(name: str, value: str) -> str:
+    """How one of the CHOICES is shown."""
+    if name == "general.language":
+        return f"{LANGUAGES[value].name} ({value})" if value in LANGUAGES else tr("like the system") + " (auto)"
+    return value
 
 
 def _coerce(name: str, value: Any) -> Any:
@@ -83,6 +90,8 @@ def _coerce(name: str, value: Any) -> Any:
     if isinstance(default, list):
         return [str(v).strip() for v in (value if isinstance(value, list) else str(value).split(",")) if str(v).strip()]
     text = str(value).strip()
+    if name == "general.language" and text != "auto":
+        text = find(text) or text
     if name in CHOICES and text not in CHOICES[name]:
         raise ConfigError(f"{name}: {', '.join(CHOICES[name])}")
     return text
@@ -130,6 +139,10 @@ class Config:
                 pass
         default = SETTINGS[name][0]
         return self.values.get(name, default)
+
+    def chosen(self, name: str) -> bool:
+        """Whether the user has set it, here or in the environment."""
+        return name in self.overrides or name in self.values or "AURECON_" + name.upper().replace(".", "_") in os.environ
 
     def set(self, name: str, value: Any) -> Any:
         self.values[name] = _coerce(name, value)

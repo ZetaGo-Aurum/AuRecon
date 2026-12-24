@@ -27,6 +27,7 @@ DataTable > .datatable--hover { background: $surface; }
 /* Home */
 #home { padding: 1 2; }
 #tile { height: 5; margin-bottom: 1; }
+#offer { height: 1; padding: 0 1; margin-bottom: 1; color: $accent; }
 #target { width: 1fr; max-width: 84; }
 #hint { height: auto; min-height: 1; padding: 0 1; color: $text-muted; }
 #hint.-wrong { color: $text-warning; }
@@ -83,12 +84,14 @@ Select:focus > SelectCurrent { border: round $accent; }
 /* Dialogs */
 ModalScreen { align: center middle; background: $background 70%; }
 .dialog { width: 72; max-width: 96%; height: auto; max-height: 90%; border: round $primary; background: $surface; padding: 1 2; }
+.dialog Button.-main { background: $secondary; color: $foreground; }
+.dialog Button:focus { background: $accent; color: $background; }
 .dialog .title { color: $accent; text-style: bold; margin-bottom: 1; }
 .dialog .row { height: auto; margin-top: 1; align-horizontal: right; }
 .dialog VerticalScroll { height: auto; max-height: 20; }
 .dialog OptionList { height: auto; max-height: 10; border: none; background: $surface; }
 
-/* Settings and guide */
+/* Settings, guide and laws */
 #settings { padding: 0 2; }
 #settings .section { color: $accent; text-style: bold; margin-top: 1; }
 #settings .about { color: $text-muted; }
@@ -98,3 +101,8 @@ ModalScreen { align: center middle; background: $background 70%; }
 .-narrow #topics { width: 100%; height: 8; border-right: none; border-bottom: solid $panel; }
 .-narrow #guide-body { layout: vertical; }
 #page { padding: 0 2; }
+#laws { height: 1fr; margin: 0 1; }
+#law-detail { height: 13; border-top: solid $secondary; padding: 0 1; }
+.-narrow #law-detail { height: 9; }
+#law-about { height: auto; padding: 0 1; color: $text-muted; }
+.-narrow #law-about { display: none; }

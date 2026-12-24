@@ -39,8 +39,8 @@ def judge(status: int, text: str) -> tuple[str, list[str]]:
 
 @module(
     "cloud",
-    T("Cloud storage", "Penyimpanan cloud"),
-    T("Whether the storage buckets this site uses show their file list", "Apakah bucket penyimpanan yang dipakai situs memperlihatkan daftar isinya"),
+    T("Cloud storage"),
+    T("Whether the storage buckets this site uses show their file list"),
     kinds=("web",),
     contact=Contact.ACTIVE,
     after=("js", "crawl", "dirs"),
@@ -66,4 +66,4 @@ async def cloud(ctx: Context) -> None:
         return state
 
     states = await asyncio.gather(*(one(b) for b in ctx.result.of("bucket")))
-    ctx.note(tr(f"{len(states)} buckets, {states.count('open')} open", f"{len(states)} bucket, {states.count('open')} terbuka"))
+    ctx.note(tr("{count} buckets, {open} open", count=len(states), open=states.count('open')))

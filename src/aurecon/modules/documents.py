@@ -34,8 +34,8 @@ def note(ctx: Context, asset: Asset, m: meta.Metadata) -> None:
 
 @module(
     "documents",
-    T("Document metadata", "Metadata dokumen"),
-    T("Authors, software and places hidden in PDFs, office files and photos", "Penulis, perangkat lunak, dan lokasi yang tersembunyi di PDF, berkas office, dan foto"),
+    T("Document metadata"),
+    T("Authors, software and places hidden in PDFs, office files and photos"),
     kinds=("web", "ip"),
     after=("crawl", "dirs"),
     needs=("crawl",),
@@ -63,13 +63,13 @@ async def documents(ctx: Context) -> None:
         ctx.progress(done, len(files), url.rsplit("/", 1)[-1])
 
     await asyncio.gather(*(one(*f) for f in files))
-    ctx.note(tr(f"{done} files, {with_people} name a person", f"{done} berkas, {with_people} menyebut orang"))
+    ctx.note(tr("{count} files, {people} name a person", count=done, people=with_people))
 
 
 @module(
     "file",
-    T("File analysis", "Analisis berkas"),
-    T("Type, fingerprints, metadata, and addresses or keys inside", "Jenis, sidik jari, metadata, serta alamat atau kunci di dalamnya"),
+    T("File analysis"),
+    T("Type, fingerprints, metadata, and addresses or keys inside"),
     kinds=("file",),
     contact=Contact.PASSIVE,
 )
@@ -77,7 +77,7 @@ async def file(ctx: Context) -> None:
     path = Path(ctx.target)
     size = (await asyncio.to_thread(path.stat)).st_size
     if size > 512 << 20:
-        raise ValueError(tr("file larger than 512 MB", "berkas lebih besar dari 512 MB"))
+        raise ValueError(tr("file larger than 512 MB"))
     data = await asyncio.to_thread(path.read_bytes)
     m = await asyncio.to_thread(meta.read, data)
     root = ctx.add(
@@ -116,6 +116,6 @@ async def file(ctx: Context) -> None:
                     ctx.add("email", value.lower(), root, page=where)
             elif not STANDARD.search(value) and not re.search(r"schemas\.|ns\.adobe\.com|purl\.org|www\.w3\.org", value):
                 ctx.add("url", value.rstrip(".,;)"), root, found_on=clean(where, 120))
-        ctx.note(tr(f"{len(names)} parts read", f"{len(names)} bagian dibaca"))
+        ctx.note(tr("{count} parts read", count=len(names)))
     finally:
         shutil.rmtree(folder, ignore_errors=True)

@@ -152,7 +152,8 @@ class Miner:
                 self._secret(self.secrets[e["id"]], e["m"], url, site)
             else:
                 self._library(self.libraries[e["id"]], e["m"], url, site)
-        await asyncio.to_thread(lambda: [Path(name).unlink(missing_ok=True) for name in files])
+        for used in files:
+            Path(used).unlink(missing_ok=True)
         self.analysed += len(files)
         return more
 
@@ -293,8 +294,8 @@ class Miner:
 
 @module(
     "js",
-    T("JavaScript", "JavaScript"),
-    T("Endpoints, routes, keys, source maps and libraries in scripts", "Endpoint, rute, kunci, source map, dan pustaka di skrip"),
+    T("JavaScript"),
+    T("Endpoints, routes, keys, source maps and libraries in scripts"),
     kinds=("web", "ip"),
     needs=("crawl",),
 )
@@ -325,7 +326,7 @@ async def js(ctx: Context) -> None:
             more = await miner.analyse([(url, site, text)])
             if sources := await miner.source_map(r, site):
                 await miner.analyse(sources)
-        ctx.progress(miner.analysed, len(started), tr(f"{miner.endpoints} endpoints", f"{miner.endpoints} endpoint"))
+        ctx.progress(miner.analysed, len(started), tr("{count} endpoints", count=miner.endpoints))
         fresh = [(u, s) for u, s in sorted(more) if plan(u, s)]
         await asyncio.gather(*(one(u, s, True) for u, s in fresh))
 
@@ -344,9 +345,9 @@ async def js(ctx: Context) -> None:
                 if plan(url, site):
                     await one(url, site, True)
         await late(ctx, miner.names, "script")
-        ctx.progress(len(started), len(started), tr(f"{miner.analysed} files, {miner.endpoints} endpoints", f"{miner.analysed} berkas, {miner.endpoints} endpoint"))
+        ctx.progress(len(started), len(started), tr("{count} files, {endpoints} endpoints", count=miner.analysed, endpoints=miner.endpoints))
         if len(started) >= limit:
-            ctx.log("info", tr(f"script limit of {limit} reached", f"batas {limit} skrip tercapai"))
+            ctx.log("info", tr("script limit of {count} reached", count=limit))
     finally:
         miner.close()
 
@@ -377,8 +378,8 @@ def _fixed_in(advisory: dict[str, Any], package: str, version: str) -> str:
 
 @module(
     "advisories",
-    T("Known weaknesses", "Kelemahan yang diketahui"),
-    T("Looks up the libraries that were found in the OSV database", "Mencari pustaka yang ditemukan di database OSV"),
+    T("Known weaknesses"),
+    T("Looks up the libraries that were found in the OSV database"),
     kinds=("web", "ip"),
     contact=Contact.PASSIVE,
     level=1,
@@ -413,16 +414,17 @@ async def advisories(ctx: Context) -> None:
         fixes = [f for v in found if (f := _fixed_in(v, package, version))]
         summary = str(found[0].get("summary") or ids[0]).rstrip(". ")
         site.data.setdefault("advisories", {})[f"{name} {version}"] = ids
+        holes = tr("{first} and {count} more", first=ids[0], count=len(ids) - 1) if len(ids) > 1 else ids[0]
         # A browser library rarely is as dangerous as the score made for servers says.
         level = Severity(min(rank(found[0]), 3))
         ctx.find(
             "library-old", site, ", ".join(ids[:20]), severity=level, library=name, version=version, name=f"{name} {version}",
-            issue=f"{summary} ({ids[0]}{tr(f', and {len(ids) - 1} more', f', dan {len(ids) - 1} lainnya') if len(ids) > 1 else ''}).",
-            fixed=max(fixes, key=number) if fixes else tr("no release yet", "belum ada rilis"),
+            issue=f"{summary} ({holes}).",
+            fixed=max(fixes, key=number) if fixes else tr("no release yet"),
         )  # fmt: skip
 
     await asyncio.gather(*(look(p, v, s, n) for (p, v), (s, n) in wanted.items()))
-    ctx.note(tr(f"{len(wanted)} libraries checked", f"{len(wanted)} pustaka dicek"))
+    ctx.note(tr("{count} libraries checked", count=len(wanted)))
 
 
 def path_words(ctx: Context) -> list[str]:

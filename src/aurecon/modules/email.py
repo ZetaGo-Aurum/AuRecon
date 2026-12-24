@@ -15,7 +15,7 @@ import zlib
 from urllib.parse import quote
 
 from aurecon.core.i18n import T, tr
-from aurecon.core.models import Contact
+from aurecon.core.models import Asset, Contact
 from aurecon.core.paths import package_data
 from aurecon.core.registry import module
 from aurecon.core.scan import Context
@@ -34,8 +34,8 @@ def gravatar_hashes(address: str) -> tuple[str, str]:
 
 @module(
     "email",
-    T("Email address", "Alamat email"),
-    T("Mail setup of the domain, a public profile, and breach exposure", "Pengaturan surat domain, profil publik, dan paparan kebocoran"),
+    T("Email address"),
+    T("Mail setup of the domain, a public profile, and breach exposure"),
     kinds=("email",),
     contact=Contact.PASSIVE,
 )
@@ -84,10 +84,14 @@ async def email(ctx: Context) -> None:
 
     # 4. Breaches: the owner's own early-warning. HIBP if a key is set, else the free XposedOrNot.
     await breaches(ctx, root, address)
-    ctx.note(tr(f"{domain}: {'mail' if mx else 'no mail'}, {len(ctx.result.of('account'))} profiles", f"{domain}: {'ada mail' if mx else 'tanpa mail'}, {len(ctx.result.of('account'))} profil"))
+    accounts = len(ctx.result.of("account"))
+    if mx:
+        ctx.note(tr("{domain} takes mail, {count} profiles", domain=domain, count=accounts))
+    else:
+        ctx.note(tr("{domain} takes no mail, {count} profiles", domain=domain, count=accounts))
 
 
-async def breaches(ctx: Context, root: object, address: str) -> None:
+async def breaches(ctx: Context, root: Asset, address: str) -> None:
     names: list[str] = []
     if key := ctx.key("hibp"):
         r = await ctx.http.api(
