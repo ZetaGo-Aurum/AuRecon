@@ -56,8 +56,10 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/download-artifact@v8
         with: { name: packages, path: dist }
-      # The part of CHANGELOG.md about this version.
-      - run: awk -v v="$VERSION" '/^## / { on = $2 == v; next } on' CHANGELOG.md > notes.md
+      # The part of CHANGELOG.md about this version, and the way in.
+      - run: |
+          awk -v v="$VERSION" '/^## / { on = $2 == v; next } on' CHANGELOG.md > notes.md
+          printf '\n**[How to install it](https://github.com/%s#install)**\n' "$GITHUB_REPOSITORY" >> notes.md
       # A draft that the owner has saved keeps the owner's name on the release.
       - run: |
           set -- "v$VERSION" --target "$GITHUB_SHA" --title "AuRecon $VERSION" --notes-file notes.md

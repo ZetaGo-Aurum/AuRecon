@@ -18,4 +18,5 @@ First release.
 - Reports as HTML, Markdown, JSON, JSON lines, CSV, SARIF and text; history and
   comparison of scans.
 - Native engine in Rust and C, with a Python stand-in where it does not run.
-- Packages for Debian, Ubuntu, Kali, Arch, Manjaro, Fedora, Termux, macOS and Windows.
+- Packages for Debian, Ubuntu, Kali, Arch, Manjaro, Fedora, openSUSE, Termux, macOS and
+  Windows, and a container image.
