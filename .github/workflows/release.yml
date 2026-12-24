@@ -127,6 +127,11 @@ jobs:
           TOKEN: ${{ github.token }}
           VERSION: ${{ needs.version.outputs.version }}
 
+  installs:
+    name: Installs
+    needs: [repositories, image]
+    uses: ./.github/workflows/installs.yml
+
   pypi:
     name: PyPI
     needs: release

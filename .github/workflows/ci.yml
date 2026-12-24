@@ -50,7 +50,6 @@ jobs:
         include:
           - { os: ubuntu-latest, python: "3.10" }
           - { os: ubuntu-latest, python: "3.14" }
-          - { os: macos-latest, python: "3.13" }
           - { os: windows-latest, python: "3.13" }
     steps:
       - uses: actions/checkout@v7
@@ -110,10 +109,11 @@ jobs:
         with: { pattern: "engine-*", path: build/engines, merge-multiple: true }
       - run: python packaging/build.py deb termux pacman rpm portable windows wheels
       - run: pipx run twine==7.0.0 check --strict dist/*.whl $(find dist -regex '.*/aurecon-[0-9.]+\.tar\.gz')
-      # Signed by a key that lives as long as this job, to try the signed way too.
+      # One site signed by a key that lives as long as this job, and one without a signature.
       - run: |
           gpg --batch --passphrase '' --quick-gen-key test@example.org rsa4096 sign never
           python packaging/build.py repos --site "$AURECON_SITE" --sign test@example.org
+          python packaging/build.py repos --site "$AURECON_SITE/unsigned" --public public/unsigned
       - uses: actions/upload-artifact@v7
         with: { name: packages, path: dist, retention-days: 7 }
       - uses: actions/upload-artifact@v7
@@ -149,9 +149,12 @@ jobs:
         with: { name: test-site, path: public }
       - run: tests/install/run.sh "$IMAGE"
 
+  # GitHub is short of Macs: jobs wait for one, and are cancelled after a quarter
+  # of an hour. So one job does everything, and a release does not wait for it.
   macos:
-    name: Install on macOS
+    name: macOS
     needs: packages
+    if: github.event_name != 'workflow_dispatch'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
@@ -162,11 +165,44 @@ jobs:
         with: { name: test-site, path: public }
       - run: |
           tests/install/serve.sh public dist 8099 "$RUNNER_TEMP" &
-          sleep 3
+          until curl -fs -o /dev/null "$AURECON_SITE/"; do sleep 1; done
           sh tests/install/inside.sh "$AURECON_SITE" "$AURECON_REPO" 8765 package
-      # Machines with macOS are scarce, so this one also builds from source.
-      - run: sh install.sh --source --user
-      - run: PATH="$HOME/.local/bin:$PATH" sh tests/install/check.sh
+      - run: sh install.sh --source --user && PATH="$HOME/.local/bin:$PATH" sh tests/install/check.sh && sh install.sh --uninstall
+      # The formula of this commit, pointed at this commit.
+      - run: |
+          git clone --quiet . "$RUNNER_TEMP/tap" && cd "$RUNNER_TEMP/tap"
+          git config user.name test
+          git config user.email test@example.org
+          export COMMIT="$(git rev-parse HEAD)" VERSION="$(sed -n 's/^__version__ = "\(.*\)"/\1/p' src/aurecon/__init__.py)"
+          perl -pi -e 's|^  url .*|  url "file://$ENV{PWD}", using: :git, revision: "$ENV{COMMIT}"\n  version "$ENV{VERSION}"|' Formula/aurecon.rb
+          git checkout --quiet -B main
+          git commit --quiet --all --message test
+          brew tap zetago-aurum/aurecon "$PWD"
+      - run: brew style zetago-aurum/aurecon/aurecon
+      - run: brew install --formula zetago-aurum/aurecon/aurecon
+      - run: brew test zetago-aurum/aurecon/aurecon && sh tests/install/check.sh
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.13" }
+      - run: cargo test --release --locked --manifest-path engine/Cargo.toml && cargo build --release --locked --manifest-path engine/Cargo.toml
+      - run: pip install --quiet -e '.[dev]'
+      - run: pytest -ra
+
+  intel:
+    name: macOS on Intel
+    needs: packages
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v8
+        with: { name: packages, path: dist }
+      - uses: actions/download-artifact@v8
+        with: { name: test-site, path: public }
+      - run: |
+          tests/install/serve.sh public dist 8099 "$RUNNER_TEMP" &
+          until curl -fs -o /dev/null "$AURECON_SITE/"; do sleep 1; done
+          sh tests/install/inside.sh "$AURECON_SITE" "$AURECON_REPO" 8765 package
 
   windows:
     name: Install on Windows (${{ matrix.shell }})
@@ -200,6 +236,9 @@ jobs:
           aurecon --version
           & ([scriptblock]::Create((irm "$env:AURECON_SITE/install.ps1"))) -Uninstall
           if (Test-Path "$env:LOCALAPPDATA\Programs\AuRecon") { throw 'still there' }
+          # Scoop's file names the release on GitHub, which is here on this machine.
+          (Get-Content public/aurecon.json -Raw) -replace 'https://[^"]*/releases/download/v[0-9.]+', "$env:AURECON_REPO/releases/latest/download" | Set-Content aurecon.json
+          tests/install/scoop.ps1 ./aurecon.json
 
   source:
     name: Build from source
@@ -209,27 +248,6 @@ jobs:
         with: { persist-credentials: false }
       - run: sh install.sh --source --user
       - run: PATH="$HOME/.local/bin:$PATH" sh tests/install/check.sh
-
-  homebrew:
-    name: Homebrew
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v7
-        with: { persist-credentials: false, path: tap }
-      # The formula of this commit, pointed at this commit.
-      - run: |
-          cd tap
-          git config user.name test
-          git config user.email test@example.org
-          export COMMIT="$(git rev-parse HEAD)" VERSION="$(sed -n 's/^__version__ = "\(.*\)"/\1/p' src/aurecon/__init__.py)"
-          perl -pi -e 's|^  url .*|  url "file://$ENV{PWD}", using: :git, revision: "$ENV{COMMIT}"\n  version "$ENV{VERSION}"|' Formula/aurecon.rb
-          git checkout --quiet -B main
-          git commit --quiet --all --message test
-          brew tap zetago-aurum/aurecon "$PWD"
-      - run: brew style zetago-aurum/aurecon/aurecon
-      - run: brew install --formula zetago-aurum/aurecon/aurecon
-      - run: brew test zetago-aurum/aurecon/aurecon
-      - run: sh tap/tests/install/check.sh
 
   docker:
     name: Container image

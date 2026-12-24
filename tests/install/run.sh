@@ -18,6 +18,10 @@ work=$(mktemp -d)
 "$here/serve.sh" "${PUBLIC:-$root/public}" "${DIST:-$root/dist}" 8099 "$work" &
 server=$!
 trap 'kill $server; rm -rf "$work"' EXIT
+until curl -fs --noproxy '*' -o /dev/null http://127.0.0.1:8099/; do
+    kill -0 $server 2> /dev/null || { cat "$work/log"; exit 1; }
+    sleep 0.2
+done
 
 port=8100
 for image; do

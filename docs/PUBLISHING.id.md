@@ -51,7 +51,7 @@ Setelah itu:
 
 **Actions → Release → Run workflow → main.**
 
-Alur ini menjalankan semua pemeriksaan di Linux, macOS, dan Windows, membuat tiap paket satu kali,
+Alur ini menjalankan semua pemeriksaan di Linux dan Windows, membuat tiap paket satu kali,
 memasangnya di selusin sistem, dan baru kemudian menerbitkan berkas yang sama:
 
 | Tempat | Cara orang mendapatkannya |
@@ -64,9 +64,16 @@ memasangnya di selusin sistem, dan baru kemudian menerbitkan berkas yang sama:
 | PyPI, kalau mau | `pipx install aurecon` |
 
 Bila satu pemeriksaan gagal, tidak ada yang diterbitkan. Perbaiki, lalu tekan tombolnya lagi. Versi
-yang sudah terbit tidak pernah diganti: naikkan nomornya. Kalau GitHub kehabisan mesin Mac, pekerjaan
-macOS dibatalkan setelah lima belas menit tanpa sempat berjalan: buka alurnya dan pilih Re-run failed
-jobs.
+yang sudah terbit tidak pernah diganti: naikkan nomornya.
+
+GitHub sering kehabisan mesin Mac, jadi rilis tidak menunggunya. Pemeriksaan di macOS berjalan setiap
+kali ada commit masuk: lihat alur CI terakhir di `main` sebelum menekan tombol. Kalau di sana sebuah
+pekerjaan macOS *cancelled*, tidak ada Mac yang kosong dalam lima belas menit; buka alurnya dan pilih
+Re-run failed jobs.
+
+Langkah terakhir, **Installs**, lalu mendatangi alamat publiknya seperti orang lain dan memasang
+AuRecon lewat apt, pkg, pacman, dnf, zypper, Homebrew, Scoop, pipx, Docker, dan kedua skrip. **Actions
+→ Installs → Run workflow** mengulanginya kapan saja, misalnya saat ada yang melaporkan masalah.
 
 **PyPI**: di pypi.org → Your account → Publishing, tambahkan pending publisher dengan project
 `aurecon`, owner `ZetaGo-Aurum`, repository `AuRecon`, workflow `release.yml`, environment `pypi`.

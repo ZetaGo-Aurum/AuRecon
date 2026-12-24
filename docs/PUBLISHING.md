@@ -49,7 +49,7 @@ Write what is new under `## 1.1.0 (date)` in `CHANGELOG.md`, and bring both to `
 
 **Actions → Release → Run workflow → main.**
 
-It runs all checks on Linux, macOS and Windows, builds each package once, installs it on a dozen
+It runs all checks on Linux and Windows, builds each package once, installs it on a dozen
 systems, and only then publishes those same files:
 
 | Where | How people get it |
@@ -62,8 +62,16 @@ systems, and only then publishes those same files:
 | PyPI, if you want it | `pipx install aurecon` |
 
 If a check fails, nothing is published. Mend it and press the button again. A published version is
-never replaced: raise the number instead. When GitHub has no Mac free, it cancels a macOS job after
-fifteen minutes without having run anything: open the run and choose Re-run failed jobs.
+never replaced: raise the number instead.
+
+GitHub is often short of Macs, so a release does not wait for them. The checks on macOS run whenever
+a commit arrives: look at the last CI run on `main` before you press the button. If it says that a
+macOS job was *cancelled*, there was no Mac within fifteen minutes; open it and choose Re-run failed
+jobs.
+
+The last step, **Installs**, then goes to the public addresses like anybody else and installs AuRecon
+with apt, pkg, pacman, dnf, zypper, Homebrew, Scoop, pipx, Docker and the two scripts. **Actions →
+Installs → Run workflow** repeats that whenever you like, for example when somebody reports trouble.
 
 **PyPI**: on pypi.org → Your account → Publishing, add a pending publisher with project `aurecon`,
 owner `ZetaGo-Aurum`, repository `AuRecon`, workflow `release.yml`, environment `pypi`. Then set the

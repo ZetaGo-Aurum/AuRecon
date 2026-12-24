@@ -11,6 +11,7 @@ import asyncio
 import re
 
 from aurecon.core.i18n import T, tr
+from aurecon.core.loose import split
 from aurecon.core.models import Asset, Contact
 from aurecon.core.registry import module
 from aurecon.core.scan import Context
@@ -53,10 +54,13 @@ async def cloud(ctx: Context) -> None:
         provider, name = str(bucket.data.get("provider")), str(bucket.data.get("name") or "")
         if provider not in LISTS or not re.fullmatch(r"[\w.\-]{3,222}", name):
             return "unknown"
+        url = LISTS[provider].format(name=name)
         async with gate:
-            r = await ctx.http.api(LISTS[provider].format(name=name), timeout=12, retries=1, limit=1 << 20)
-            if r.status in (301, 307, 400) and (m := re.search(r"<Endpoint>([a-z0-9.\-]+\.amazonaws\.com)</Endpoint>", r.text)):
-                r = await ctx.http.api(f"https://{m.group(1)}/?list-type=2&max-keys=20", timeout=12, retries=1, limit=1 << 20)
+            if ctx.scope.banned(split(url).netloc):
+                return "unknown"
+            r = await ctx.http.api(url, timeout=12, retries=1, limit=1 << 20)
+            if r.status in (301, 307, 400) and (m := re.search(r"<Endpoint>([a-z0-9.\-]+\.amazonaws\.com)</Endpoint>", r.text)) and not ctx.scope.banned(m[1]):
+                r = await ctx.http.api(f"https://{m[1]}/?list-type=2&max-keys=20", timeout=12, retries=1, limit=1 << 20)
         state, files = judge(r.status, r.text)
         ctx.add("bucket", bucket.value, state=state, files=files)
         if state == "open":

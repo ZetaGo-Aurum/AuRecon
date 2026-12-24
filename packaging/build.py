@@ -669,7 +669,8 @@ def repos(dist: Path, out: Path, site: str, key: str) -> None:
     for name in ("install.sh", "install.ps1"):
         text = (ROOT / name).read_text("utf-8")
         (out / name).write_text(text, "utf-8", newline="\n")
-    (out / "index.html").write_bytes(filled("index.html", **by_hand(site, sign.fingerprint if sign else ""), VERSION=VERSION, SITE=site, HOME=HOME))
+    words = json.dumps(json.loads((FILES / "front.json").read_text("utf-8")), ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+    (out / "index.html").write_bytes(filled("index.html", **by_hand(site, sign.fingerprint if sign else ""), WORDS=words, VERSION=VERSION, SITE=site, HOME=HOME))
     (out / "icon.svg").write_bytes((ROOT / "src/aurecon/web/static/icon.svg").read_bytes())
     (out / "version.txt").write_text(f"{VERSION}\n{'signed' if sign else 'unsigned'}\n")
     (out / ".nojekyll").write_text("")
@@ -683,10 +684,11 @@ def by_hand(site: str, fingerprint: str) -> dict[str, str]:
     if fingerprint:
         key = "/etc/apt/keyrings/aurecon.gpg"
         trust = ["sudo install -d /etc/apt/keyrings", f"sudo curl -fsSLo {key} {site}/aurecon.gpg"], f"signed-by={key}"
-        phone = [f"mkdir -p $PREFIX{key.rpartition('/')[0]}", f"curl -fsSLo $PREFIX{key} {site}/aurecon.gpg"], f"signed-by=$PREFIX{key}"
+        phone = [f"mkdir -p $PREFIX{key.rpartition('/')[0]} $PREFIX/etc/apt/sources.list.d", f"curl -fsSLo $PREFIX{key} {site}/aurecon.gpg"], f"signed-by=$PREFIX{key}"
         arch = [f"curl -fsSLO {site}/aurecon.asc", "sudo pacman-key --add aurecon.asc", f"sudo pacman-key --lsign-key {fingerprint}"], "Required DatabaseOptional"
     else:
-        trust = phone = [], "trusted=yes"
+        trust = [], "trusted=yes"
+        phone = ["mkdir -p $PREFIX/etc/apt/sources.list.d"], "trusted=yes"
         arch = [], "Optional TrustAll"
     steps = {
         "APT": [

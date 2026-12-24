@@ -24,52 +24,54 @@ h1 small { font: 1rem var(--mono); color: var(--muted); margin-left: .5rem; }
 header p { margin: .3rem 0 0; color: var(--muted); }
 h2 { font: 600 1.3rem var(--serif); color: var(--metal); margin: 2.2rem 0 .8rem; }
 a { color: var(--bright); text-underline-offset: 3px; }
-code { font: .92em var(--mono); }
-.box { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 9px; }
-.box pre { margin: 0; padding: .85rem 5.4rem .85rem 1rem; font: .9rem/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+code { font: .92em var(--mono); overflow-wrap: anywhere; }
+.box { display: flow-root; background: var(--surface); border: 1px solid var(--line); border-radius: 9px; }
+.box pre { margin: 0; padding: .85rem 1rem; font: .9rem/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .box + p { margin-top: .5rem; }
 button { font: inherit; color: var(--ink); background: var(--raised); border: 1px solid var(--line); border-radius: 7px; padding: .3rem .8rem; cursor: pointer; }
 button:hover { border-color: var(--metal); }
-.box button { position: absolute; top: .55rem; right: .55rem; font-size: .85rem; }
+.box button { float: right; margin: .55rem .55rem .3rem .8rem; font-size: .85rem; }
 :focus-visible { outline: 2px solid var(--bright); outline-offset: 2px; }
 details { border-bottom: 1px solid var(--line); padding: .7rem 0; }
 summary { cursor: pointer; font-weight: 600; }
 summary::marker { color: var(--metal); }
 details > *:not(summary) { margin: .7rem 0; }
 .muted { color: var(--muted); font-size: .93rem; }
-#language { float: right; }
-html[lang=en] [lang=id], html[lang=id] [lang=en] { display: none; }
+.bar { margin: 0 0 .8rem; text-align: end; min-height: 2.1rem; }
+select { font: inherit; color: var(--ink); background: var(--raised); border: 1px solid var(--line); border-radius: 7px; padding: .3rem .6rem; }
+select:hover { border-color: var(--metal); }
+.box, .box pre { direction: ltr; text-align: left; }
 [hidden] { display: none; }
 </style>
 </head>
 <body>
 <main>
-<button id="language" hidden>Bahasa Indonesia</button>
+<p class="bar"><select id="language" aria-label="Language" hidden><option value="en">English</option></select></p>
 <header>
   <img src="icon.svg" alt="" width="84" height="84">
   <div>
-    <h1>AuRecon<small>@VERSION@</small></h1>
-    <p><span lang="en">Reconnaissance down to the roots: web, network, WiFi, phone and people.</span><span lang="id">Pengintaian sampai ke akar: web, jaringan, WiFi, nomor telepon, dan orang.</span></p>
+    <h1><span dir="ltr">AuRecon<wbr><small>@VERSION@</small></span></h1>
+    <p><span data-t="about">Reconnaissance down to the roots: web, network, WiFi, phone and people.</span></p>
   </div>
 </header>
 
-<h2><span lang="en">One command for every system</span><span lang="id">Satu perintah untuk semua sistem</span></h2>
-<p class="muted"><span lang="en">Linux, macOS and Android (Termux):</span><span lang="id">Linux, macOS, dan Android (Termux):</span></p>
+<h2><span data-t="one">One command for every system</span></h2>
+<p class="muted"><span data-t="unix">Linux, macOS and Android (Termux):</span></p>
 <div class="box"><pre>curl -fsSL @SITE@/install.sh | sh</pre></div>
-<p class="muted"><span lang="en">Windows, in PowerShell:</span><span lang="id">Windows, di PowerShell:</span></p>
+<p class="muted"><span data-t="win">Windows, in PowerShell:</span></p>
 <div class="box"><pre>irm @SITE@/install.ps1 | iex</pre></div>
-<p class="muted"><span lang="en">Read them first if you like: <a href="install.sh">install.sh</a>, <a href="install.ps1">install.ps1</a>. Then type <code>aurecon</code>.</span><span lang="id">Silakan dibaca dulu: <a href="install.sh">install.sh</a>, <a href="install.ps1">install.ps1</a>. Setelah itu ketik <code>aurecon</code>.</span></p>
+<p class="muted"><span data-t="read">Read them first if you like: <a href="install.sh">install.sh</a>, <a href="install.ps1">install.ps1</a>. Then type <code>aurecon</code>.</span></p>
 
-<h2><span lang="en">Step by step</span><span lang="id">Langkah demi langkah</span></h2>
+<h2><span data-t="steps">Step by step</span></h2>
 
 <details id="debian"><summary>Debian, Ubuntu, Kali, Mint, Raspberry Pi OS</summary>
 <div class="box"><pre>@APT@</pre></div>
-<p class="muted"><span lang="en">Needs Python 3.10: Debian 12, Ubuntu 22.04, Kali or newer.</span><span lang="id">Butuh Python 3.10: Debian 12, Ubuntu 22.04, Kali, atau yang lebih baru.</span></p>
+<p class="muted"><span data-t="python">Needs Python 3.10: Debian 12, Ubuntu 22.04, Kali or newer.</span></p>
 </details>
 
 <details id="termux"><summary>Android (Termux)</summary>
 <div class="box"><pre>@PKG@</pre></div>
-<p class="muted"><span lang="en">Take Termux from F-Droid or GitHub. For WiFi also <code>pkg install termux-api</code> and the Termux:API app.</span><span lang="id">Ambil Termux dari F-Droid atau GitHub. Untuk WiFi tambahkan <code>pkg install termux-api</code> dan aplikasi Termux:API.</span></p>
+<p class="muted"><span data-t="termux">Take Termux from F-Droid or GitHub. For WiFi also <code>pkg install termux-api</code> and the Termux:API app.</span></p>
 </details>
 
 <details id="arch"><summary>Arch, Manjaro, EndeavourOS</summary>
@@ -79,7 +81,7 @@ html[lang=en] [lang=id], html[lang=id] [lang=en] { display: none; }
 <details id="fedora"><summary>Fedora, openSUSE</summary>
 <div class="box"><pre>sudo curl -fsSLo /etc/yum.repos.d/aurecon.repo @SITE@/rpm/aurecon.repo
 sudo dnf install aurecon</pre></div>
-<p class="muted"><span lang="en">openSUSE:</span><span lang="id">openSUSE:</span> <code>sudo zypper addrepo @SITE@/rpm/aurecon.repo &amp;&amp; sudo zypper install aurecon</code></p>
+<p class="muted">openSUSE: <code>sudo zypper addrepo @SITE@/rpm/aurecon.repo &amp;&amp; sudo zypper install aurecon</code></p>
 </details>
 
 <details id="macos"><summary>macOS</summary>
@@ -89,39 +91,54 @@ brew install aurecon</pre></div>
 
 <details id="windows"><summary>Windows</summary>
 <div class="box"><pre>scoop install @SITE@/aurecon.json</pre></div>
-<p class="muted"><span lang="en">Or unpack the zip from the <a href="@HOME@/releases/latest">newest release</a> and start <code>aurecon.exe</code>; Python is inside.</span><span lang="id">Atau buka zip dari <a href="@HOME@/releases/latest">rilis terbaru</a> dan jalankan <code>aurecon.exe</code>; Python sudah ada di dalamnya.</span></p>
+<p class="muted"><span data-t="zip">Or unpack the zip from the <a href="@HOME@/releases/latest">newest release</a> and start <code>aurecon.exe</code>; Python is inside.</span></p>
 </details>
 
-<details id="other"><summary><span lang="en">Python, Docker and everything else</span><span lang="id">Python, Docker, dan lainnya</span></summary>
+<details id="other"><summary><span data-t="other">Python, Docker and everything else</span></summary>
 <div class="box"><pre>pipx install git+@HOME@</pre></div>
 <div class="box"><pre>docker run -it --rm ghcr.io/zetago-aurum/aurecon</pre></div>
-<p class="muted"><span lang="en">The <a href="@HOME@/releases/latest">newest release</a> has folders for every Unix that need nothing but Python.</span><span lang="id"><a href="@HOME@/releases/latest">Rilis terbaru</a> punya folder siap pakai untuk semua Unix yang hanya butuh Python.</span></p>
+<p class="muted"><span data-t="folders">The <a href="@HOME@/releases/latest">newest release</a> has folders for every Unix that need nothing but Python.</span></p>
 </details>
 
-<h2><span lang="en">More</span><span lang="id">Selengkapnya</span></h2>
-<p><a href="@HOME@"><span lang="en">Source code and guide</span><span lang="id">Kode sumber dan panduan</span></a> · <a href="@HOME@/blob/main/LICENSE">GPL-3.0</a> <span lang="en">or</span><span lang="id">atau</span> <a href="@HOME@/blob/main/LICENSE-GOLD.md">AuRecon Gold License</a></p>
-<p class="muted"><span lang="en">In 12 languages: English, العربية, Deutsch, Español, Français, हिन्दी, Bahasa Indonesia, 日本語, 한국어, Português, Русский, 中文.</span><span lang="id">Dalam 12 bahasa: English, العربية, Deutsch, Español, Français, हिन्दी, Bahasa Indonesia, 日本語, 한국어, Português, Русский, 中文.</span></p>
-<p class="muted"><span lang="en">Only for systems you own or may test. Which law says so where you live: <a href="@HOME@/blob/main/docs/LAWS.md">laws of 102 countries</a>.</span><span lang="id">Hanya untuk sistem milik Anda atau yang boleh Anda uji. Hukum yang mengaturnya di negara Anda: <a href="@HOME@/blob/main/docs/LAWS.md">undang-undang 102 negara</a>.</span></p>
+<h2><span data-t="more">More</span></h2>
+<p><a href="@HOME@"><span data-t="source">Source code and guide</span></a> · <a href="@HOME@/blob/main/LICENSE">GPL-3.0</a> <span data-t="or">or</span> <a href="@HOME@/blob/main/LICENSE-GOLD.md">AuRecon Gold License</a></p>
+<p class="muted"><span data-t="languages">The program and its guide are in 12 languages:</span> English, العربية, Deutsch, Español, Français, हिन्दी, Bahasa Indonesia, 日本語, 한국어, Português, Русский, 中文.</p>
+<p class="muted"><span data-t="law">Only for systems you own or may test. Which law says so where you live: <a href="@HOME@/blob/main/docs/LAWS.md">laws of 102 countries</a>.</span></p>
 </main>
+<script type="application/json" id="words">@WORDS@</script>
 <script>
-const id = () => document.documentElement.lang === "id";
-const button = document.getElementById("language");
+const words = JSON.parse(document.getElementById("words").textContent);
+const menu = document.getElementById("language");
+const texts = [...document.querySelectorAll("[data-t]")].map((el) => ({ el, english: [...el.childNodes], inside: [...el.children] }));
+const own = (name) => words[document.documentElement.lang]?.[name];
+// "{0:newest release}" is the first link or command of the English sentence, with a text of its own.
+const translate = (text, inside) => text.split(/(\{\d[^}]*\})/).map((part) => {
+  const [, number, label] = /^\{(\d)(?::(.*))?\}$/.exec(part) || [];
+  if (!number) return part;
+  const copy = inside[number].cloneNode(true);
+  if (label) copy.textContent = label;
+  return copy;
+});
 const speak = (lang) => {
   document.documentElement.lang = lang;
-  button.textContent = id() ? "English" : "Bahasa Indonesia";
-  for (const b of document.querySelectorAll(".box button")) b.textContent = id() ? "Salin" : "Copy";
+  document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+  menu.value = lang;
+  menu.setAttribute("aria-label", own("language") || "Language");
+  for (const { el, english, inside } of texts) el.replaceChildren(...(own(el.dataset.t) ? translate(own(el.dataset.t), inside) : english));
+  for (const b of document.querySelectorAll(".box button")) b.textContent = own("copy") || "Copy";
 };
+for (const [code, { name }] of Object.entries(words)) menu.add(new Option(name, code));
+menu.hidden = false;
+menu.addEventListener("change", () => speak(menu.value));
 for (const box of document.querySelectorAll(".box")) {
   const copy = document.createElement("button");
   copy.addEventListener("click", async () => {
     await navigator.clipboard.writeText(box.querySelector("pre").textContent);
-    copy.textContent = id() ? "Tersalin" : "Copied";
-    setTimeout(() => speak(document.documentElement.lang), 1500);
+    copy.textContent = own("copied") || "Copied";
+    setTimeout(() => { copy.textContent = own("copy") || "Copy"; }, 1500);
   });
-  if (navigator.clipboard) box.append(copy);
+  if (navigator.clipboard) box.prepend(copy);
 }
-button.hidden = false;
-button.addEventListener("click", () => speak(id() ? "en" : "id"));
 speak("en");
 const a = navigator.userAgent;
 const here = /Android/.test(a) ? "termux" : /Windows/.test(a) ? "windows" : /Mac/.test(a) ? "macos" : /Fedora/.test(a) ? "fedora" : /Arch|Manjaro/.test(a) ? "arch" : "debian";
