@@ -29,7 +29,7 @@ Cabe tanto en un teléfono en vertical como en un monitor ancho. Hay tres oros p
 aurecon serve
 ```
 
-Abra la dirección que muestra, por ejemplo `http://127.0.0.1:7979/#token=...`. El token es
+Abra la dirección que muestra, por ejemplo `http://127.0.0.1:7979/?token=...`. El token es
 nuevo en cada arranque; sin él no entra nadie. Hasta cuatro escaneos corren a la vez, y
 mientras tanto puede cerrar el navegador.
 

@@ -8,7 +8,7 @@ First release.
   crawler, JavaScript, hidden paths, APIs, documents, archives and screenshots.
 - WiFi, local network, phone numbers, email addresses, user names, IP addresses, network
   ranges, AS numbers, device addresses and files.
-- Interactive screen, web interface and commands, in twelve languages: English, Arabic,
+- Interactive screen, web interface, commands and guide in twelve languages: English, Arabic,
   Chinese, French, German, Hindi, Indonesian, Japanese, Korean, Portuguese, Russian and
   Spanish.
 - 139 laws and treaties on computer crime, personal data and security research, from 102

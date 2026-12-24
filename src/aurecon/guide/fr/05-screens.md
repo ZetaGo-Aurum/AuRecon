@@ -30,7 +30,7 @@ Il tient sur un téléphone tenu droit comme sur un écran large. Trois ors sont
 aurecon serve
 ```
 
-Ouvrez l'adresse qu'elle affiche, par exemple `http://127.0.0.1:7979/#token=...`. Le jeton est
+Ouvrez l'adresse qu'elle affiche, par exemple `http://127.0.0.1:7979/?token=...`. Le jeton est
 nouveau à chaque démarrage ; sans lui, personne n'entre. Jusqu'à quatre analyses tournent côte
 à côte, et le navigateur peut être fermé entre-temps.
 

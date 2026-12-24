@@ -13,7 +13,7 @@ class Aurecon < Formula
   depends_on "python@3.14"
 
   def install
-    python = Formula["python@3.14"].opt_bin/"python3.14"
+    python = which("python3.14")
     system "cargo", "install", *std_cargo_args(path: "engine", root: buildpath/"engines")
     # Fetches the Python libraries, each checked against its hash in packaging/requirements.txt.
     system python, "packaging/build.py", "folder", "--engines", "engines", "--machine", "bin", "--dist", "made"

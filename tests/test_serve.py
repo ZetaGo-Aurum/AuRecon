@@ -19,6 +19,7 @@ from starlette.testclient import TestClient
 from aurecon.core import paths
 from aurecon.core.config import Config
 from aurecon.core.models import Contact
+from aurecon.guide import HERE
 from aurecon.web.server import Desk, listen, make_app
 
 TOKEN = "a-token-for-the-test"
@@ -74,6 +75,14 @@ def test_strangers_see_only_the_door(stranger: TestClient) -> None:
         assert stranger.get(path).status_code == 401, path
     assert stranger.get("/", params={"token": "wrong"}).status_code == 401
     assert stranger.post("/api/scans", json={}, headers=WRITE).status_code == 401
+
+
+def test_the_address_in_the_manual_is_the_real_one(stranger: TestClient) -> None:
+    pages = sorted(HERE.glob("*/05-screens.md"))
+    assert pages
+    for page in pages:
+        address = re.search(r"`http://127\.0\.0\.1:7979(/[^`]+)`", page.read_text("utf-8"))
+        assert address and stranger.get(address[1].replace("...", TOKEN)).status_code == 303, page.parent.name
 
 
 def test_scripts_use_the_token_as_bearer(stranger: TestClient) -> None:

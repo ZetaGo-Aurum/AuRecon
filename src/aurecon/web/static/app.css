@@ -39,7 +39,7 @@ input[type=checkbox] { min-height: 0; width: 1.1rem; height: 1.1rem; accent-colo
 .bar { display: flex; align-items: center; gap: .3rem 1rem; padding: .55rem clamp(.8rem, 3vw, 2rem); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .brand { display: flex; align-items: center; gap: .6rem; color: var(--ink); text-decoration: none; font: 600 1.15rem var(--serif); margin-inline-end: auto; }
 .mark { display: inline-grid; place-items: center; width: 34px; height: 34px; border: 1.5px solid var(--metal); border-radius: 6px; color: var(--bright); font: 700 1.05rem var(--serif); }
-.bar nav { display: flex; gap: .2rem; }
+.bar nav { display: flex; flex-wrap: wrap; gap: .2rem; }
 .bar nav a { color: var(--muted); text-decoration: none; padding: .35rem .6rem; border-radius: 6px; }
 .bar nav a:hover, .bar nav a[aria-current] { color: var(--bright); background: var(--surface); }
 .bar select { min-height: 32px; padding: .2rem .5rem; font-size: .9rem; }
@@ -225,8 +225,8 @@ article table { display: block; overflow-x: auto; }
 footer { max-width: 1320px; margin: 0 auto; padding: 0 clamp(.8rem, 3vw, 2rem) 2rem; color: var(--muted); font-size: .85rem; }
 
 /* Right to left: names, addresses and code still run the other way */
-[dir=rtl] :is(.mono, code, pre, td.value, .tree .name, .log, .places, .drawer dd, .drawer h2, .head h1) { direction: ltr; unicode-bidi: isolate; text-align: right; }
-[dir=rtl] :is(pre, .log) { text-align: left; }
+[dir=rtl] :is(.mono, code, td.value, .tree .name, .places, .drawer dd, .drawer h2, .head h1) { direction: ltr; unicode-bidi: isolate; text-align: right; }
+[dir=rtl] :is(pre, .log) { direction: ltr; unicode-bidi: isolate; text-align: left; }
 [dir=rtl] .twist::before { content: "◀"; }
 [dir=rtl] .twist[aria-expanded=true]::before { transform: rotate(-90deg); }
 

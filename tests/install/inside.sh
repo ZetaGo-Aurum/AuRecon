@@ -14,7 +14,7 @@ shift 3
 # shellcheck disable=SC1091 # an optional hook, e.g. for a proxy
 [ -f /setup.sh ] && . /setup.sh
 export DEBIAN_FRONTEND=noninteractive TERM=xterm-256color COLUMNS=110
-here=$(dirname "$0")
+here=$(cd "$(dirname "$0")" && pwd)
 work=$(mktemp -d "${TMPDIR:-/tmp}/try.XXXXXX")
 export PATH="$HOME/.local/bin:$PATH"
 

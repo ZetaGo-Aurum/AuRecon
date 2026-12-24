@@ -29,7 +29,7 @@ from: `aurecon config set theme white-gold` (or `rose-gold`, `gold`).
 aurecon serve
 ```
 
-Open the address it shows, for example `http://127.0.0.1:7979/#token=...`. The token
+Open the address it shows, for example `http://127.0.0.1:7979/?token=...`. The token
 is new at every start; without it nobody gets in. Up to four scans run side by side, and
 the browser may be closed meanwhile.
 

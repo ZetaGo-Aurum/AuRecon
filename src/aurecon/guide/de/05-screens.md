@@ -29,7 +29,7 @@ Goldtöne stehen zur Wahl: `aurecon config set theme white-gold` (oder `rose-gol
 aurecon serve
 ```
 
-Öffnen Sie die Adresse, die sie anzeigt, zum Beispiel `http://127.0.0.1:7979/#token=...`.
+Öffnen Sie die Adresse, die sie anzeigt, zum Beispiel `http://127.0.0.1:7979/?token=...`.
 Das Token ist bei jedem Start neu; ohne es kommt niemand hinein. Bis zu vier Scans laufen
 nebeneinander, der Browser darf währenddessen geschlossen sein.
 

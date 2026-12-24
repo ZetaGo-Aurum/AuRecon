@@ -29,7 +29,7 @@ Tampilannya pas di ponsel yang dipegang tegak maupun di monitor lebar. Ada tiga 
 aurecon serve
 ```
 
-Buka alamat yang ditampilkan, misalnya `http://127.0.0.1:7979/#token=...`. Tokennya baru
+Buka alamat yang ditampilkan, misalnya `http://127.0.0.1:7979/?token=...`. Tokennya baru
 setiap kali dijalankan; tanpa token tidak ada yang bisa masuk. Paling banyak empat
 pemindaian berjalan bersamaan, dan browser boleh ditutup sementara itu.
 

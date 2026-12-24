@@ -84,6 +84,8 @@ bisa juga lewat `F2` di layar interaktif atau Pengaturan di antarmuka web.
 English · العربية · Deutsch · Español · Français · हिन्दी · Bahasa Indonesia · 日本語 · 한국어 ·
 Português · Русский · 中文
 
+Layar, temuan, laporan, dan seluruh panduan sudah diterjemahkan.
+
 ## Yang ditemukan
 
 - **Domain**: subdomain dari 14 sumber dan dari tebakan, semua record DNS, SPF, DMARC, DKIM, DNSSEC,

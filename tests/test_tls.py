@@ -63,7 +63,9 @@ def serve(tmp_path: Path) -> Iterator[Serve]:
 
 
 def look(host: str, port: int) -> tuple[ScanResult, dict[str, Finding]]:
-    r = scan(host, "web", only=["probe", "tls"], options={"url": f"https://{host}:{port}/"})
+    # No port scan: the machine may run other servers, with certificates of their own.
+    r = scan(host, "web", only=["probe", "tls"], skip=["ports"], options={"url": f"https://{host}:{port}/"})
+    assert [a.value for a in r.of("site")] == [f"https://{host}:{port}"]
     return r, {f.id: f for f in r.findings.values() if f.id.startswith("tls-")}
 
 

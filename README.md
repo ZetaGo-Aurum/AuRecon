@@ -83,6 +83,8 @@ AuRecon starts in English. `aurecon config set language es` changes that for goo
 English · العربية · Deutsch · Español · Français · हिन्दी · Bahasa Indonesia · 日本語 · 한국어 ·
 Português · Русский · 中文
 
+Screens, findings, reports and the whole guide are translated.
+
 ## What it finds
 
 - **Domain**: subdomains from 14 sources and by guessing, all DNS records, SPF, DMARC, DKIM, DNSSEC,

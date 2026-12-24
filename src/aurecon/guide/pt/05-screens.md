@@ -29,7 +29,7 @@ Ela cabe tanto em um celular em pé quanto em um monitor largo. Há três ouros 
 aurecon serve
 ```
 
-Abra o endereço que ela mostra, por exemplo `http://127.0.0.1:7979/#token=...`. O token é novo
+Abra o endereço que ela mostra, por exemplo `http://127.0.0.1:7979/?token=...`. O token é novo
 a cada início; sem ele ninguém entra. Até quatro varreduras rodam lado a lado, e o navegador
 pode ser fechado enquanto isso.
 
